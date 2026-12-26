@@ -191,15 +191,16 @@ def initialize_Fresnel_phase_ov_distance(dict_mesh,dict_GSA):
 
     y_mesh                                = dict_mesh["y_mesh"]
     ny                                    = np.size(y_mesh)
-    Ly                                    = 2*np.amax(y_mesh)
+    dy                                    = y_mesh[1]-y_mesh[0]
 
     z_mesh                                = dict_mesh["z_mesh"]
     nz                                    = np.size(z_mesh)
-    Lz                                    = 2*np.amax(z_mesh)
-    
-    fy                                    = (1./2/Ly)*np.linspace(-(ny-1), (ny-1), ny)
-    fz                                    = (1./2/Lz)*np.linspace(-(nz-1), (nz-1), nz)
-    
+    dz                                    = z_mesh[1]-z_mesh[0]
+
+    # spatial frequencies of the discrete Fourier transform, with the zero frequency at the center of the array
+    fy                                    = np.fft.fftshift(np.fft.fftfreq(ny,d=dy))
+    fz                                    = np.fft.fftshift(np.fft.fftfreq(nz,d=dz))
+
     fy2_plus_fz2                          = (np.square(fy[:,np.newaxis])+np.square(fz[np.newaxis,:])) * np.ones(shape=(ny,nz))
     fy2_plus_fz2[fy2_plus_fz2>(1. / dict_GSA["lambda_0"])**2]  = 0.
 
