@@ -88,6 +88,12 @@ dict_image_preprocessing = {
 dict_mesh                = {
                             "plane_x_coordinates"      : plane_x_coordinates
                            }
+# The grid sizes and the numbers of modes in this file are those of the benchmark in
+# F. Massimo et al., Phys. Rev. E 2026 https://link.aps.org/doi/10.1103/m1lt-wz5h
+# They were chosen to have approximately the same computing time in cylindrical and cartesian geometry
+# with the implementation used in that article, and to compare the reconstruction errors in these conditions.
+# They are not the minimum values needed for an accurate reconstruction: with Max_LG_index_l = 3,
+# ntheta = 36 gives approximately the same error as ntheta = 720, in a much shorter time.
 if geometry=="cylindrical":
     dict_mesh              ["nr_converted_image"]      = 1600 
     dict_mesh              ["ntheta"            ]      = 720 # Must be a multiple of 4! These points will sample the angle [0,2pi)
