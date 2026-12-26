@@ -64,7 +64,8 @@ def plot_error_evolution(dict_mesh,dict_GSA,fig_error_vs_iteration=None,fig_erro
                      error_mean_iter + error_std_iter, 
                      alpha=0.2,color=colors[0])
     
-    plt.legend()
+    if label != "":
+        plt.legend()
     plt.xlabel("Iteration")
     plt.ylabel("Reconstruction Error")
     plt.ylim(0.,1.01)
@@ -86,7 +87,8 @@ def plot_error_evolution(dict_mesh,dict_GSA,fig_error_vs_iteration=None,fig_erro
                      error_mean_iter + error_std_iter, 
                      alpha=0.2,color=colors[0])
     
-    plt.legend()
+    if label != "":
+        plt.legend()
     plt.xlabel("Time (s)")
     plt.ylabel("Reconstruction Error")
     plt.ylim(0.,1.01)
@@ -284,7 +286,7 @@ def plot_diffraction(dict_image_preprocessing,dict_mesh,dict_GSA,fig_1e2_width_y
     plt.xlabel("x (um)")
     plt.ylabel("FWHM_y (um)")
     plt.legend()
-    plt.ylim(0,)
+    plt.ylim(0,1.05*plt.gca().dataLim.ymax)
     
     if fig_FWHM_z == None:
         fig_FWHM_z = plt.figure()
@@ -304,7 +306,7 @@ def plot_diffraction(dict_image_preprocessing,dict_mesh,dict_GSA,fig_1e2_width_y
     plt.xlabel("x (um)")
     plt.ylabel("FWHM_z (um)")
     plt.legend()
-    plt.ylim(0,)
+    plt.ylim(0,1.05*plt.gca().dataLim.ymax)
 
     return fig_1e2_width_y, fig_FWHM_y, fig_1e2_width_z, fig_FWHM_z
 
