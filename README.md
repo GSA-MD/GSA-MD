@@ -38,6 +38,10 @@ and run the installation command
 
 `python3 -m pip install .`
 
+To install also the optional `numba` library (see the section on the computing time), use instead
+
+`python3 -m pip install ".[numba]"`
+
 If you prefer to use a virtual environment, activate it before the installation through `pip`.
 
 If the installation was successful, you should be able to run 
@@ -58,6 +62,19 @@ You can adapt these scripts (or merge them into one file) to use the `gsa_md` li
 The file `examples/reconstruct_laser_HZDR_dataset/generate_input_files.py` contains useful comments 
 to guide the user in the definition of the reconstruction inputs.
 
+
+### Computing time
+The projections on the mode basis and the field reconstructions from the mode coefficients
+are the most frequent operations of the GSA-MD. In this repository they are computed with matrix products, using the fact that
+each mode is the product of two functions of one transverse coordinate each
+(`y` and `z` for the Hermite-Gauss modes, `r` and `theta` for the Laguerre-Gauss modes).
+
+Therefore, the reconstructions with this version of the code are faster than those reported
+in [Massimo2026], where these operations were performed with loops over all the modes and grid points, parallelized with `numba`.
+The algorithm and its results are the same.
+
+Setting `dict_mode_basis["use_numba"] = True`, loops parallelized with `numba` are used instead of the matrix products.
+This can be slightly faster for Laguerre-Gauss modes and a small number of points along `theta`.
 
 ### How to cite the code
 
@@ -82,6 +99,4 @@ their participation in any subsequent publication or or presentation.
 
 [Moulanier2023b] I. Moulanier et al., Modeling of the driver transverse profile for laser wakefield electron acceleration at APOLLON research facility, Physics of Plasmas 30, 053109 (2023) https://doi.org/10.1063/5.0142894
 
-
-
-
+[Massimo2026] F. Massimo et al., Phys. Rev. E 2026 https://link.aps.org/doi/10.1103/m1lt-wz5h

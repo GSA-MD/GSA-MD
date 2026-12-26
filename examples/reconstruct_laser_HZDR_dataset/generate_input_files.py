@@ -120,7 +120,8 @@ if dict_GSA["use_Mode_Decomposition"] == True:
     # Dictionary for the LG/HG mode basis
     dict_mode_basis      = {
                             "waist_0"                   : waist_0, # [m] fundamental mode waist at focal plane 
-                            "x_focus"                   : 0.       # [m] Position of the focal plane    
+                            "x_focus"                   : 0.,      # [m] Position of the focal plane
+                            "use_numba"                 : False    # if True, use numba instead of matrix products (numba must be installed)
                             }    
 
     if geometry=="cylindrical":

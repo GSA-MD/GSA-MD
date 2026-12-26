@@ -2,11 +2,9 @@ from .hermite_gauss_modes   import (
     HG_m_field_x,
     store_HG_mode_basis_fields, 
     plot_real_part_HG_mode,
-    compute_HG_coefficients_no_numba,
-    compute_HG_coefficients_numba,
+    compute_HG_coefficients,
     project_field_on_HG_modes, 
-    reconstruct_HG_E_numba,
-    reconstruct_HG_E_no_numba,
+    reconstruct_HG_E,
     HG_reconstruct_field_at_plane
 )
     
@@ -15,16 +13,11 @@ from .laguerre_gauss_modes  import (
     LG_pl_field_theta,
     store_LG_mode_basis_fields, 
     plot_real_part_LG_mode, 
-    compute_helical_LG_coefficients_no_numba,
-    compute_sinusoidal_LG_coefficients_no_numba,
-    compute_helical_LG_coefficients_numba,
-    compute_sinusoidal_LG_coefficients_numba,
+    LG_radial_and_azimuthal_parts_at_plane,
+    compute_LG_coefficients,
     project_field_on_LG_modes,
     LG_reconstruct_field_at_plane,
-    reconstruct_helical_LG_E_numba,
-    reconstruct_sinusoidal_LG_E_numba,
-    reconstruct_helical_LG_E_no_numba,
-    reconstruct_sinusoidal_LG_E_no_numba
+    reconstruct_LG_E
 )
     
 from .mode_basis_operations import (
@@ -39,11 +32,9 @@ __all__ = [
     'HG_m_field_x',
     'store_HG_mode_basis_fields',
     'plot_real_part_HG_mode',
-    'compute_HG_coefficients_no_numba',
-    'compute_HG_coefficients_numba',
+    'compute_HG_coefficients',
     'project_field_on_HG_modes',
-    'reconstruct_HG_E_numba',
-    'reconstruct_HG_E_no_numba',
+    'reconstruct_HG_E',
     'HG_reconstruct_field_at_plane',
     
     # Laguerre-Gauss functions
@@ -51,16 +42,11 @@ __all__ = [
     'LG_pl_field_theta',
     'store_LG_mode_basis_fields',
     'plot_real_part_LG_mode',
-    'compute_helical_LG_coefficients_no_numba',
-    'compute_sinusoidal_LG_coefficients_no_numba',
-    'compute_helical_LG_coefficients_numba',
-    'compute_sinusoidal_LG_coefficients_numba',
+    'LG_radial_and_azimuthal_parts_at_plane',
+    'compute_LG_coefficients',
     'project_field_on_LG_modes',
     'LG_reconstruct_field_at_plane',
-    'reconstruct_helical_LG_E_numba',
-    'reconstruct_sinusoidal_LG_E_numba',
-    'reconstruct_helical_LG_E_no_numba',
-    'reconstruct_sinusoidal_LG_E_no_numba',
+    'reconstruct_LG_E',
     
     # General mode basis operations
     'check_mode_basis_inputs',

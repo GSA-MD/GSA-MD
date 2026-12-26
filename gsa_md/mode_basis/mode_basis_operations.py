@@ -20,7 +20,18 @@ def check_mode_basis_inputs(dict_image_preprocessing,lambda_0,dict_mode_basis):
     if "x_focus" not in dict_mode_basis.keys():
         print("ERROR: an x_focus must be specified for the mode basis" )
         sys.exit()
-        
+
+    # by default, the operations on the modes use matrix products; numba is used only if requested
+    if "use_numba" not in dict_mode_basis.keys():
+        dict_mode_basis["use_numba"] = False
+    if dict_mode_basis["use_numba"] == True:
+        try:
+            import numba
+        except ImportError:
+            print("ERROR: dict_mode_basis['use_numba'] = True requires the numba library, which is not installed.")
+            print("Install numba or set dict_mode_basis['use_numba'] = False")
+            sys.exit()
+
     if dict_image_preprocessing["geometry"] == "cartesian":
         if "Max_HG_index_m" not in dict_mode_basis.keys():
             print("ERROR: an Max_HG_index_m (y direction) must be specified for the mode basis" )

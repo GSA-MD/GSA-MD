@@ -8,8 +8,6 @@ import numpy as np
 import scipy.special as sp
 import matplotlib.pyplot as plt
 import os, sys
-from numba import njit,prange
-os.environ['NUMBA_WARNINGS'] = '1' # this can print warnings for race conditions
 
 def HG_m_field_x(lambda_0,m,transverse_mesh,dict_mesh,dict_mode_basis,check_total_power_integral=True):
     
@@ -156,8 +154,6 @@ def project_field_on_HG_modes(field,i_plane,dict_image_preprocessing,dict_mesh,d
     # where field is a complex field defined on x,y,z, on a transverse_mesh with resolution dy,dz
     
     energy_reference_plane = dict_image_preprocessing["energy_reference_plane"]
-    Max_HG_index_m         = dict_mode_basis         ["Max_HG_index_m"        ]
-    Max_HG_index_n         = dict_mode_basis         ["Max_HG_index_n"        ]
     HG_m_fields_at_x       = dict_mode_basis         ["HG_m_fields_at_x"      ][:,i_plane,:]
     HG_n_fields_at_x       = dict_mode_basis         ["HG_n_fields_at_x"      ][:,i_plane,:]
     y_mesh                 = dict_mesh               ["y_mesh"                ]
@@ -166,36 +162,23 @@ def project_field_on_HG_modes(field,i_plane,dict_image_preprocessing,dict_mesh,d
     dy                     = y_mesh[1]-y_mesh[0]
     dz                     = z_mesh[1]-z_mesh[0]
     
-    Coeffs_HG_mn           = np.zeros(shape=(Max_HG_index_m+1,Max_HG_index_n+1),dtype=complex)
-    
-    #Coeffs_HG_mn           = compute_HG_coefficients_no_numba(Coeffs_HG_mn,energy_reference_plane,field,HG_m_fields_at_x,HG_n_fields_at_x,dy,dz)
-    Coeffs_HG_mn           = compute_HG_coefficients_numba(Coeffs_HG_mn,energy_reference_plane,field,HG_m_fields_at_x,HG_n_fields_at_x,dy,dz)
+    if dict_mode_basis.get("use_numba",False):
+        from .mode_basis_numba import compute_HG_coefficients_numba
+        Coeffs_HG_mn       = compute_HG_coefficients_numba(energy_reference_plane,field,HG_m_fields_at_x,HG_n_fields_at_x,dy,dz)
+    else:
+        Coeffs_HG_mn       = compute_HG_coefficients(energy_reference_plane,field,HG_m_fields_at_x,HG_n_fields_at_x,dy,dz)
     
     return Coeffs_HG_mn
 
-
-def compute_HG_coefficients_no_numba(Coeffs_HG_mn,energy_reference_plane,field,HG_m_fields_at_x,HG_n_fields_at_x,dy,dz):
-    integrand              = field[np.newaxis,np.newaxis,:,:] * np.conjugate(HG_m_fields_at_x[:,np.newaxis,:,np.newaxis])  
-    integrand              = integrand * np.conjugate(HG_n_fields_at_x[np.newaxis,:,np.newaxis,:])       
-    Coeffs_HG_mn[:,:]      = np.sum( integrand[:,:,:,:] * dy * dz ,axis=(2,3)) 
-    Coeffs_HG_mn           = Coeffs_HG_mn * np.sqrt(energy_reference_plane) / np.sqrt(np.sum(np.absolute(Coeffs_HG_mn)**2))  
-    return Coeffs_HG_mn
-
-@njit(parallel=True)
-def compute_HG_coefficients_numba(Coeffs_HG_mn,energy_reference_plane,field,HG_m_fields_at_x,HG_n_fields_at_x,dy,dz):   
-    # using prange only for independent loop iterations to avoid race conditions
-    for m in prange(HG_m_fields_at_x.shape[0]):
-        for n in prange(HG_n_fields_at_x.shape[0]):
-            total_integral_m_n = 0.0+0.0j
-            for i_y in range(HG_m_fields_at_x.shape[1]):
-                for i_z  in range(HG_n_fields_at_x.shape[1]):
-                    integral_sum_at_y_z = field[i_y,i_z]*(HG_m_fields_at_x[m,i_y]*HG_n_fields_at_x[n,i_z]).conjugate()*dy*dz
-                    total_integral_m_n += integral_sum_at_y_z
-            Coeffs_HG_mn[m,n] = total_integral_m_n
+def compute_HG_coefficients(energy_reference_plane,field,HG_m_fields_at_x,HG_n_fields_at_x,dy,dz):
+    # Since HG^{mn}(y,z) = HG^m(y)*HG^n(z), the integral over y,z is computed with two matrix products:
+    # first the integral over z for each n, then the integral over y for each m
+    field_integrated_along_z = np.dot(field,np.conjugate(HG_n_fields_at_x).T) * dz                       # shape (ny,Max_HG_index_n+1)
+    Coeffs_HG_mn             = np.dot(np.conjugate(HG_m_fields_at_x),field_integrated_along_z) * dy      # shape (Max_HG_index_m+1,Max_HG_index_n+1)
     
     # Normalize the coefficients
-    mode_energy_sum  = np.sum(np.square(np.abs(Coeffs_HG_mn)))
-    Coeffs_HG_mn *=np.sqrt(energy_reference_plane/mode_energy_sum)
+    mode_energy_sum          = np.sum(np.square(np.abs(Coeffs_HG_mn)))
+    Coeffs_HG_mn             = Coeffs_HG_mn * np.sqrt(energy_reference_plane/mode_energy_sum)
     
     return Coeffs_HG_mn
 
@@ -206,27 +189,18 @@ def HG_reconstruct_field_at_plane(Coeffs_HG_mn,i_plane,dict_mode_basis):
     HG_m_fields_at_x       = dict_mode_basis["HG_m_fields_at_x"][:,i_plane,:]
     HG_n_fields_at_x       = dict_mode_basis["HG_n_fields_at_x"][:,i_plane,:]
     
-    E = np.zeros(shape=(HG_m_fields_at_x.shape[1],HG_n_fields_at_x.shape[1]), dtype=complex)
-    #E = reconstruct_HG_E_no_numba(E,Coeffs_HG_mn,HG_m_fields_at_x,HG_n_fields_at_x)
-    E = reconstruct_HG_E_numba(E,Coeffs_HG_mn,HG_m_fields_at_x,HG_n_fields_at_x)
+    if dict_mode_basis.get("use_numba",False):
+        from .mode_basis_numba import reconstruct_HG_E_numba
+        E = reconstruct_HG_E_numba(Coeffs_HG_mn,HG_m_fields_at_x,HG_n_fields_at_x)
+    else:
+        E = reconstruct_HG_E(Coeffs_HG_mn,HG_m_fields_at_x,HG_n_fields_at_x)
     
     return E
 
-def reconstruct_HG_E_no_numba(E,Coeffs_HG_mn,HG_m_fields_at_x,HG_n_fields_at_x): 
-    E = np.sum(Coeffs_HG_mn[:,:,np.newaxis,np.newaxis]*HG_m_fields_at_x[:,np.newaxis,:,np.newaxis]*HG_n_fields_at_x[np.newaxis,:,np.newaxis,:],axis=(0,1))
-    return E
+def reconstruct_HG_E(Coeffs_HG_mn,HG_m_fields_at_x,HG_n_fields_at_x):
+    # Since HG^{mn}(y,z) = HG^m(y)*HG^n(z), the sum over the modes is computed with two matrix products:
+    # first the sum over m for each y, then the sum over n for each z
+    sum_over_m = np.dot(HG_m_fields_at_x.T,Coeffs_HG_mn)     # shape (ny,Max_HG_index_n+1)
+    E          = np.dot(sum_over_m,HG_n_fields_at_x)         # shape (ny,nz)
     
-@njit(parallel=True)
-def reconstruct_HG_E_numba(E,Coeffs_HG_mn,HG_m_fields_at_x,HG_n_fields_at_x): 
-    # using prange only for independent loop iterations to avoid race conditions
-    for i_y in prange(HG_m_fields_at_x.shape[1]):
-        for i_z  in prange(HG_n_fields_at_x.shape[1]):
-                sum_E = 0.0+0.0j
-                for m in range(HG_m_fields_at_x.shape[0]):
-                    for n in range(HG_n_fields_at_x.shape[0]):
-                        sum_modes = Coeffs_HG_mn[m,n]*HG_m_fields_at_x[m,i_y]*HG_n_fields_at_x[n,i_z]
-                        sum_E    += sum_modes    
-                E[i_y,i_z] = sum_E 
-                
     return E
-

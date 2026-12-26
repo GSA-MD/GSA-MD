@@ -8,9 +8,6 @@ import numpy as np
 import scipy.special as sp
 import matplotlib.pyplot as plt
 import os, sys
-import numba
-from numba import njit,prange
-os.environ['NUMBA_WARNINGS'] = '1' # this can print warnings for race conditions
 
 plt.ion()
 
@@ -229,199 +226,77 @@ def project_field_on_LG_modes(field,i_plane,dict_image_preprocessing,dict_mesh,d
     # where field is a complex field defined on r,theta, on a r_mesh with resolution dr, azimuthal resolution dtheta
     
     energy_reference_plane = dict_image_preprocessing["energy_reference_plane"]
-    Max_LG_index_p         = dict_mode_basis         ["Max_LG_index_p"        ]
-    Max_LG_index_l         = dict_mode_basis         ["Max_LG_index_l"        ]
-    LG_fields_at_x_r       = dict_mode_basis         ["LG_fields_at_x_r"      ][:,:,i_plane,:]
-    LG_fields_at_theta     = dict_mode_basis         ["LG_fields_at_theta"    ][:,:]
     r_mesh                 = dict_mesh               ["r_mesh"                ]
     theta_mesh             = dict_mesh               ["theta_mesh"            ]
     
     dr                     = r_mesh    [1]-r_mesh    [0]
     dtheta                 = theta_mesh[1]-theta_mesh[0]
     
-    Coeffs_LG_pl           = np.zeros(shape=(Max_LG_index_p+1,int(2*Max_LG_index_l+1)),dtype=complex)
+    LG_radial_part, LG_azimuthal_part = LG_radial_and_azimuthal_parts_at_plane(i_plane,dict_mode_basis)
     
     # Compute the coefficients as scalar product with the LG modes
+    if dict_mode_basis.get("use_numba",False):
+        from .mode_basis_numba import compute_LG_coefficients_numba
+        Coeffs_LG_pl       = compute_LG_coefficients_numba(energy_reference_plane,field,LG_radial_part,LG_azimuthal_part,dtheta,r_mesh,dr)
+    else:
+        Coeffs_LG_pl       = compute_LG_coefficients(energy_reference_plane,field,LG_radial_part,LG_azimuthal_part,dtheta,r_mesh,dr)
+    
+    return Coeffs_LG_pl
+
+def LG_radial_and_azimuthal_parts_at_plane(i_plane,dict_mode_basis):
+    
+    # This function returns the two parts whose product is the LG^{pl} field at the plane i_plane,
+    # for all the azimuthal modes and with the same ordering used for the coefficients:
+    # first l = 0,1,...,Max_LG_index_l, then l = -1,-2,...,-Max_LG_index_l for the helical modes;
+    # first cos(l*theta) with l = 0,1,...,Max_LG_index_l, then sin(l*theta) with l = 1,2,...,Max_LG_index_l for the sinusoidal modes.
+    # LG_radial_part    : part dependent on r    , shape (Max_LG_index_p+1,2*Max_LG_index_l+1,nr)
+    # LG_azimuthal_part : part dependent on theta, shape (2*Max_LG_index_l+1,ntheta)
+    
+    Max_LG_index_l         = dict_mode_basis["Max_LG_index_l"    ]
+    LG_fields_at_theta     = dict_mode_basis["LG_fields_at_theta"]
+
+    # the radial part only depends on p,|l|
+    abs_l                  = np.hstack([np.arange(0,Max_LG_index_l+1),np.arange(1,Max_LG_index_l+1)])
+    LG_radial_part         = dict_mode_basis["LG_fields_at_x_r"  ][:,abs_l,i_plane,:]
+
     if (dict_mode_basis["LG_mode_type"]=="helical"):
-        #Coeffs_LG_pl = compute_LG_coefficients_no_numba(Coeffs_LG_pl,Max_LG_index_l,energy_reference_plane,field,LG_fields_at_x_r,LG_fields_at_theta,dtheta,r_mesh,dr) 
-        Coeffs_LG_pl = compute_helical_LG_coefficients_numba(Coeffs_LG_pl,Max_LG_index_l,energy_reference_plane,field,LG_fields_at_x_r,LG_fields_at_theta,dtheta,r_mesh,dr)
+        # the azimuthal part for -l is the conjugate of the azimuthal part for l
+        LG_azimuthal_part  = np.vstack([LG_fields_at_theta,np.conjugate(LG_fields_at_theta[1:,:])])
     elif (dict_mode_basis["LG_mode_type"]=="sinusoidal"):
-        #Coeffs_LG_pl = compute_sinusoidal_LG_coefficients_no_numba(Coeffs_LG_pl,Max_LG_index_l,energy_reference_plane,field,LG_fields_at_x_r,LG_fields_at_theta,dtheta,r_mesh,dr) 
-        Coeffs_LG_pl = compute_sinusoidal_LG_coefficients_numba(Coeffs_LG_pl,Max_LG_index_l,energy_reference_plane,field,LG_fields_at_x_r,LG_fields_at_theta,dtheta,r_mesh,dr)
-    
-    return Coeffs_LG_pl
+        LG_azimuthal_part  = np.vstack([np.real(LG_fields_at_theta),np.imag(LG_fields_at_theta[1:,:])])
 
-def compute_helical_LG_coefficients_no_numba(Coeffs_LG_pl, Max_LG_index_l, energy_reference_plane, field, LG_fields_at_x_r, LG_fields_at_theta, dtheta, r_mesh, dr):
-    # For the helical LG, the l positive indices are stored, then the negative indices with increasing |l|, e.g. 0,1,2,-1,-2
-    integrand                            = field[np.newaxis,np.newaxis,:,:]              * np.conjugate(LG_fields_at_x_r  [:,0:(Max_LG_index_l+1),:,np.newaxis]) 
-    integrand                            = integrand                                     * r_mesh[np.newaxis, np.newaxis,:,np.newaxis] * dr
-    # l >= 0
-    Coeffs_LG_pl[:,0:(Max_LG_index_l+1)] = np.sum( integrand[:,0:(Max_LG_index_l+1),:,:] * np.conjugate(LG_fields_at_theta[np.newaxis,0:(Max_LG_index_l+1),np.newaxis,:]) ,axis=(2,3)) * dtheta 
-    # l < 0, with increasing |l|. Rember that the LG_fields_at_theta for -l is the conjugate of LG_fields_at_theta of l, 
-    # and that LG_fields_at_x_r only depends on p, |l| 
-    Coeffs_LG_pl[:,(Max_LG_index_l+1)::] = np.sum( integrand[:,1:(Max_LG_index_l+1),:,:] *             (LG_fields_at_theta[np.newaxis,1:(Max_LG_index_l+1),np.newaxis,:]) ,axis=(2,3)) * dtheta 
-    
-    # Normalize the new Coeff_LG_pl
-    Coeffs_LG_pl = Coeffs_LG_pl * np.sqrt(energy_reference_plane) / np.sqrt(np.sum(np.absolute(Coeffs_LG_pl)**2)) 
+    return LG_radial_part, LG_azimuthal_part
 
-    return Coeffs_LG_pl
-
-def compute_sinusoidal_LG_coefficients_no_numba(Coeffs_LG_pl, Max_LG_index_l, energy_reference_plane, field, LG_fields_at_x_r, LG_fields_at_theta, dtheta, r_mesh, dr):
-    # negative l harmonics are stored after the positive ones, with increasing |l|
-    integrand                            = field[np.newaxis,np.newaxis,:,:]              * np.conjugate(LG_fields_at_x_r  [:,0:(Max_LG_index_l+1),:,np.newaxis]) 
-    integrand                            = integrand                                     * r_mesh[np.newaxis, np.newaxis,:,np.newaxis] * dr
-    # l >= 0
-    Coeffs_LG_pl[:,0:(Max_LG_index_l+1)] = np.sum( integrand[:,0:(Max_LG_index_l+1),:,:] * np.real(LG_fields_at_theta[np.newaxis,0:(Max_LG_index_l+1),np.newaxis,:]) ,axis=(2,3)) * dtheta 
-    # l < 0, Rember that the LG_fields_at_theta for -l is the conjugate of LG_fields_at_theta of l, 
-    # and that LG_fields_at_x_r only depends on p, |l| 
-    Coeffs_LG_pl[:,(Max_LG_index_l+1)::] = np.sum( integrand[:,1:(Max_LG_index_l+1),:,:] * np.imag(LG_fields_at_theta[np.newaxis,1:(Max_LG_index_l+1),np.newaxis,:]) ,axis=(2,3)) * dtheta 
-    
-    # Normalize the new Coeff_LG_pl
-    Coeffs_LG_pl = Coeffs_LG_pl * np.sqrt(energy_reference_plane) / np.sqrt(np.sum(np.absolute(Coeffs_LG_pl)**2)) 
-
-    return Coeffs_LG_pl
-
-@njit(parallel=True)
-def compute_helical_LG_coefficients_numba(Coeffs_LG_pl, Max_LG_index_l, energy_reference_plane, field, LG_fields_at_x_r, LG_fields_at_theta, dtheta, r_mesh, dr):
-
-    # Precompute common multipliers
-    r_mesh_dr_dtheta = r_mesh * dr * dtheta
-    
-    # negative l harmonics are stored after the positive ones, with increasing |l|
-
-    # using prange only for independent loop iterations to avoid race conditions
-    for p in prange(LG_fields_at_x_r.shape[0]):
-        # Positive l coefficients
-        for l in prange(Max_LG_index_l + 1):
-            sum_pos_l = 0.0 + 0.0j  # Local accumulator for positive l
-            for i_r in range(LG_fields_at_x_r.shape[2]):
-                for i_theta in range(LG_fields_at_theta.shape[1]):
-                    sum_pos_l += field[i_r, i_theta] * (LG_fields_at_x_r[p, l, i_r] * LG_fields_at_theta[l, i_theta]).conjugate() * r_mesh_dr_dtheta[i_r]
-            Coeffs_LG_pl[p, l] = sum_pos_l  # Update after accumulation
-
-    # using prange only for independent loop iterations to avoid race conditions
-    for p in prange(LG_fields_at_x_r.shape[0]):
-        # Negative l coefficients
-        for l in prange(1, Max_LG_index_l + 1):
-            neg_l_index = Max_LG_index_l + l
-            sum_neg_l = 0.0 + 0.0j  # Local accumulator for negative l
-            for i_r in range(LG_fields_at_x_r.shape[2]):
-                for i_theta in range(LG_fields_at_theta.shape[1]):
-                    sum_neg_l += field[i_r, i_theta] * LG_fields_at_x_r[p, l, i_r].conjugate() * LG_fields_at_theta[l, i_theta] * r_mesh_dr_dtheta[i_r]
-            Coeffs_LG_pl[p, neg_l_index] = sum_neg_l  # Update after accumulation
+def compute_LG_coefficients(energy_reference_plane,field,LG_radial_part,LG_azimuthal_part,dtheta,r_mesh,dr):
+    # Since the LG^{pl} field is the product of a radial part and an azimuthal part, the integral over r,theta
+    # is computed in two steps: first the integral over theta for each l, then the integral over r for each p,l
+    field_integrated_along_theta = np.dot(field,np.conjugate(LG_azimuthal_part).T) * dtheta              # shape (nr,2*Max_LG_index_l+1)
+    integrand_along_r            = field_integrated_along_theta * r_mesh[:,np.newaxis] * dr
+    Coeffs_LG_pl                 = np.einsum("plr,rl->pl",np.conjugate(LG_radial_part),integrand_along_r,optimize=True)
     
     # Normalize the coefficients
-    mode_energy_sum  = np.sum(np.square(np.abs(Coeffs_LG_pl)))
-    Coeffs_LG_pl    *=np.sqrt(energy_reference_plane/mode_energy_sum)
+    mode_energy_sum              = np.sum(np.square(np.abs(Coeffs_LG_pl)))
+    Coeffs_LG_pl                 = Coeffs_LG_pl * np.sqrt(energy_reference_plane/mode_energy_sum)
 
     return Coeffs_LG_pl
-
-@njit(parallel=True)
-def compute_sinusoidal_LG_coefficients_numba(Coeffs_LG_pl, Max_LG_index_l, energy_reference_plane, field, LG_fields_at_x_r, LG_fields_at_theta, dtheta, r_mesh, dr):
-
-    # Precompute common multipliers
-    r_mesh_dr_dtheta = r_mesh * dr * dtheta
-
-    # using prange only for independent loop iterations to avoid race conditions
-    for p in prange(LG_fields_at_x_r.shape[0]):
-        # l coefficients for the sinusoidal LG modes with the factor cos(l*theta) in the field amplitude
-        for l in prange(Max_LG_index_l + 1):
-            sum_cos_l = 0.0 + 0.0j  # Local accumulator the modes with cos(l*theta) in the amplitude
-            for i_r in range(LG_fields_at_x_r.shape[2]):
-                for i_theta in range(LG_fields_at_theta.shape[1]):
-                    sum_cos_l += field[i_r, i_theta] * (LG_fields_at_x_r[p, l, i_r] * np.real(LG_fields_at_theta[l, i_theta])).conjugate() * r_mesh_dr_dtheta[i_r]
-            Coeffs_LG_pl[p, l] = sum_cos_l  # Update after accumulation
-
-    # using prange only for independent loop iterations to avoid race conditions
-    for p in prange(LG_fields_at_x_r.shape[0]):
-        # l coefficients for the sinusoidal LG modes with the factor sin(l*theta) in the field amplitude
-        for l in prange(1, Max_LG_index_l + 1):
-            sin_l_index = Max_LG_index_l + l
-            sum_sin_l = 0.0 + 0.0j  # Local accumulator the modes with sin(l*theta) in the amplitude
-            for i_r in range(LG_fields_at_x_r.shape[2]):
-                for i_theta in range(LG_fields_at_theta.shape[1]):
-                    sum_sin_l += field[i_r, i_theta] * LG_fields_at_x_r[p, l, i_r].conjugate() * np.imag(LG_fields_at_theta[l, i_theta]) * r_mesh_dr_dtheta[i_r]
-            Coeffs_LG_pl[p, sin_l_index] = sum_sin_l  # Update after accumulation
-    
-    # Normalize the coefficients
-    mode_energy_sum  = np.sum(np.square(np.abs(Coeffs_LG_pl)))
-    Coeffs_LG_pl    *=np.sqrt(energy_reference_plane/mode_energy_sum)
-
-    return Coeffs_LG_pl
-
 
 def LG_reconstruct_field_at_plane(Coeffs_LG_pl,i_plane,dict_mode_basis):
     
     # This function computes E(i_plane,r,theta) = sum_{pl} [ C_pl * LG^{pl}(i_plane,r,theta) ]
-    Max_LG_index_p         = dict_mode_basis["Max_LG_index_p"    ]
-    Max_LG_index_l         = dict_mode_basis["Max_LG_index_l"    ]
-    LG_fields_at_x_r       = dict_mode_basis["LG_fields_at_x_r"  ][:,:,i_plane,:]
-    LG_fields_at_theta     = dict_mode_basis["LG_fields_at_theta"][:,:]
+    LG_radial_part, LG_azimuthal_part = LG_radial_and_azimuthal_parts_at_plane(i_plane,dict_mode_basis)
     
+    if dict_mode_basis.get("use_numba",False):
+        from .mode_basis_numba import reconstruct_LG_E_numba
+        E = reconstruct_LG_E_numba(Coeffs_LG_pl,LG_radial_part,LG_azimuthal_part)
+    else:
+        E = reconstruct_LG_E(Coeffs_LG_pl,LG_radial_part,LG_azimuthal_part)
     
-    E = np.zeros(shape=(LG_fields_at_x_r.shape[2],LG_fields_at_theta.shape[1]), dtype=complex)
-    # use reconstruction function based on numba
-    if (dict_mode_basis["LG_mode_type"]=="helical"):
-        #E = reconstruct_helical_LG_E_no_numba(E,Max_LG_index_l,Coeffs_LG_pl,LG_fields_at_x_r,LG_fields_at_theta)
-        E = reconstruct_helical_LG_E_numba(E,Max_LG_index_l,Coeffs_LG_pl,LG_fields_at_x_r,LG_fields_at_theta)
-    elif (dict_mode_basis["LG_mode_type"]=="sinusoidal"):
-        #E = reconstruct_sinusoidal_LG_E_no_numba(E,Max_LG_index_l,Coeffs_LG_pl,LG_fields_at_x_r,LG_fields_at_theta)
-        E = reconstruct_sinusoidal_LG_E_numba(E,Max_LG_index_l,Coeffs_LG_pl,LG_fields_at_x_r,LG_fields_at_theta)
     return E
 
-def reconstruct_helical_LG_E_no_numba(E, Max_LG_index_l, Coeffs_LG_pl, LG_fields_at_x_r, LG_fields_at_theta):
-    # negative l harmonics are stored after the positive ones, with increasing |l|
-    # l >= 0
-    E  = np.sum(Coeffs_LG_pl[:,0:(Max_LG_index_l+1),np.newaxis,np.newaxis]*LG_fields_at_x_r  [:,0:(Max_LG_index_l+1),:,np.newaxis]*LG_fields_at_theta[np.newaxis,0:(Max_LG_index_l+1),np.newaxis,:],axis=(0,1))
-    # l < 0, Remember that the LG_fields_at_theta for -l is the conjugate of LG_fields_at_theta of l, 
-    # and that LG_fields_at_x_r only depends on p, |l| 
-    E += np.sum(Coeffs_LG_pl[:,(Max_LG_index_l+1)::,np.newaxis,np.newaxis]*LG_fields_at_x_r  [:,1:(Max_LG_index_l+1),:,np.newaxis]*np.conjugate(LG_fields_at_theta[np.newaxis,1:(Max_LG_index_l+1),np.newaxis,:]),axis=(0,1))
-    return E
-
-def reconstruct_sinusoidal_LG_E_no_numba(E, Max_LG_index_l, Coeffs_LG_pl, LG_fields_at_x_r, LG_fields_at_theta):
-    # l coefficients for the sinusoidal LG modes with the factor cos(l*theta) in the field amplitude
-    E  = np.sum(Coeffs_LG_pl[:,0:(Max_LG_index_l+1),np.newaxis,np.newaxis]*LG_fields_at_x_r  [:,0:(Max_LG_index_l+1),:,np.newaxis]*np.real(LG_fields_at_theta[np.newaxis,0:(Max_LG_index_l+1),np.newaxis,:]),axis=(0,1))
-    # l coefficients for the sinusoidal LG modes with the factor sin(l*theta) in the field amplitude
-    E += np.sum(Coeffs_LG_pl[:,(Max_LG_index_l+1)::,np.newaxis,np.newaxis]*LG_fields_at_x_r  [:,1:(Max_LG_index_l+1),:,np.newaxis]*np.imag(LG_fields_at_theta[np.newaxis,1:(Max_LG_index_l+1),np.newaxis,:]),axis=(0,1))
-    return E
+def reconstruct_LG_E(Coeffs_LG_pl,LG_radial_part,LG_azimuthal_part):
+    # Since the LG^{pl} field is the product of a radial part and an azimuthal part, the sum over the modes
+    # is computed in two steps: first the sum over p for each r,l, then the sum over l for each r,theta
+    sum_over_p = np.einsum("pl,plr->rl",Coeffs_LG_pl,LG_radial_part,optimize=True)     # shape (nr,2*Max_LG_index_l+1)
+    E          = np.dot(sum_over_p,LG_azimuthal_part)                                  # shape (nr,ntheta)
     
-@njit(parallel=True)
-def reconstruct_helical_LG_E_numba(E, Max_LG_index_l, Coeffs_LG_pl, LG_fields_at_x_r, LG_fields_at_theta):
-    # using prange only for independent loop iterations to avoid race conditions
-    for i_r in prange(LG_fields_at_x_r.shape[2]):
-        for i_theta in prange(LG_fields_at_theta.shape[1]):
-            sum_E = 0.0 + 0.0j 
-            for p in range(LG_fields_at_x_r.shape[0]):
-                # For the helical LG, the negative l harmonics are stored after the positive ones, with increasing |l|
-                # Positive l coefficients
-                for l in range(Max_LG_index_l + 1):
-                    sum_E += Coeffs_LG_pl[p, l] * LG_fields_at_x_r[p, l, i_r] * LG_fields_at_theta[l, i_theta]
-                # Negative l coefficients
-                # # l < 0, Remember that the LG_fields_at_theta for -l is the conjugate of LG_fields_at_theta of l, 
-                # # and that LG_fields_at_x_r only depends on p, |l| 
-                for l in range(1, Max_LG_index_l + 1):
-                    neg_l_index = Max_LG_index_l + l
-                    sum_E += Coeffs_LG_pl[p, neg_l_index] * LG_fields_at_x_r[p, l, i_r] * np.conjugate(LG_fields_at_theta[l, i_theta])
-            E[i_r, i_theta] = sum_E  
-
     return E
-
-@njit(parallel=True)
-def reconstruct_sinusoidal_LG_E_numba(E, Max_LG_index_l, Coeffs_LG_pl, LG_fields_at_x_r, LG_fields_at_theta):
-    # using prange only for independent loop iterations to avoid race conditions
-    for i_r in prange(LG_fields_at_x_r.shape[2]):
-        for i_theta in prange(LG_fields_at_theta.shape[1]):
-            sum_E = 0.0 + 0.0j 
-            for p in range(LG_fields_at_x_r.shape[0]):
-                # l coefficients for the sinusoidal LG modes with the factor cos(l*theta) in the field amplitude
-                for l in range(Max_LG_index_l + 1):
-                    sum_E += Coeffs_LG_pl[p, l] * LG_fields_at_x_r[p, l, i_r] * np.real(LG_fields_at_theta[l, i_theta])
-                # l coefficients for the sinusoidal LG modes with the factor sin(l*theta) in the field amplitude, with increasing order
-                # Remember that the LG_fields_at_x_r only depend on p, |l| 
-                for l in range(1, Max_LG_index_l + 1):
-                    neg_l_index = Max_LG_index_l + l
-                    sum_E += Coeffs_LG_pl[p, neg_l_index] * LG_fields_at_x_r[p, l, i_r] * np.imag(LG_fields_at_theta[l, i_theta])
-            E[i_r, i_theta] = sum_E  
-
-    return E
-    

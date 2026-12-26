@@ -216,6 +216,10 @@ the user in a subdictionary of the `dict_GSA` dictionary, called `dict_GSA["dict
 The mentioned parameters would be stored inside this subdictionary, namely in
 `dict_mode_basis["lambda_0"]`, `dict_mode_basis["waist_0"]`, `dict_mode_basis["x_focus"]`. 
 
+The projections on the modes and the field reconstructions use matrix products computed by `numpy`.
+If `dict_mode_basis["use_numba"] = True` (default: `False`), loops parallelized with `numba` are used instead,
+and the `numba` library must be installed. The results are the same.
+
 The mode maximum indices are set by the user in 
 `dict_mode_basis["Max_LG_index_p"]` (radial index) and `dict_mode_basis["Max_LG_index_l"]` 
 (azimuthal index) for the LG modes and 

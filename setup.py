@@ -19,5 +19,6 @@ setup(
     packages=find_packages(where='.'),
     package_dir={'': '.'},
     install_requires=install_requires,
+    extras_require={'numba': ['numba']},
     python_requires='>=3.8',
 )
