@@ -189,7 +189,7 @@ def compute_HG_coefficients_numba(Coeffs_HG_mn,energy_reference_plane,field,HG_m
             total_integral_m_n = 0.0+0.0j
             for i_y in range(HG_m_fields_at_x.shape[1]):
                 for i_z  in range(HG_n_fields_at_x.shape[1]):
-                    integral_sum_at_y_z = field[i_y,i_z]*(HG_m_fields_at_x[m,i_y]*HG_m_fields_at_x[n,i_z]).conjugate()*dy*dz
+                    integral_sum_at_y_z = field[i_y,i_z]*(HG_m_fields_at_x[m,i_y]*HG_n_fields_at_x[n,i_z]).conjugate()*dy*dz
                     total_integral_m_n += integral_sum_at_y_z
             Coeffs_HG_mn[m,n] = total_integral_m_n
     
