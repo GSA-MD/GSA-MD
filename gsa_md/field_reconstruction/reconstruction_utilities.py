@@ -33,7 +33,14 @@ def check_GSA_inputs(dict_image_preprocessing,dict_GSA):
         
     if "use_initial_Gaussian_phase" not in dict_GSA.keys():
         dict_GSA["use_initial_Gaussian_phase"] = False
-        
+
+    if dict_GSA["use_Mode_Decomposition"] == False:
+        if "propagator" not in dict_GSA.keys():
+            dict_GSA["propagator"] = "Fresnel"
+        if dict_GSA["propagator"] not in ["Fresnel","angular_spectrum"]:
+            print("Error: dict_GSA['propagator'] must be either 'Fresnel' or 'angular_spectrum'.")
+            sys.exit()
+
     # Print the inputs of the field reconstruction
     
     print("Parameters for field reconstruction:")
@@ -42,6 +49,8 @@ def check_GSA_inputs(dict_image_preprocessing,dict_GSA):
     print("- N_iterations                       : ",dict_GSA["N_iterations"              ])
     print("- iterations_between_outputs         : ",dict_GSA["iterations_between_outputs"])
     print("- use_initial_Gaussian_phase         : ",dict_GSA["use_initial_Gaussian_phase"])
+    if dict_GSA["use_Mode_Decomposition"] == False:
+        print("- propagator                         : ",dict_GSA["propagator"])
     print("\n")
         
     return dict_GSA
@@ -82,9 +91,6 @@ def gaussian_phase(dict_image_preprocessing,dict_mesh,dict_GSA):
             plane_indices_GSA_loop.remove(ref_plane_index)
             first_plane_index   = plane_indices_GSA_loop[0]
             x_focus             = plane_x_coordinates[ref_plane_index]
-            
-            # Create the frequency parabola mesh used in the Fresnel propagator
-            dict_GSA            = initialize_Fresnel_phase_ov_distance(dict_mesh,dict_GSA)
         
         # use the waist provided by the user and use the reference plane as focal plane
             if "waist_gaussian_beam_phase" not in dict_GSA.keys():
@@ -176,40 +182,71 @@ def correct_field_amplitude(E_reconstructed_this_plane,field_amplitude_exp_this_
 #     return E_corrected
 
 
-def initialize_Fresnel_phase_ov_distance(dict_mesh,dict_GSA):
-    
-    # Define a matrix Fresnel_phase_ov_distance contaning a part of the Fresnel propagator phase.
-    # The full Fresnel propagator will be np.exp(1j*Fresnel_phase_ov_distance*distance),
-    # where distance is the difference between the destination and origin plane.
-    # The back-propagator is just the complex conjugate of this propagator (assuming that distance is positive).
-    # Alternatively, the same propagator can be used for the back-propagator, with a negative distance.
-    
-    # This function is an adaptation of 
-    # https://github.com/openUC2/UC2-GIT/blob/master/WORKSHOP/INLINE-HOLOGRAMM/PYTHON/FresnelPropagator.py
-    # from the UC2 - Open and Modular Optical Toolbox (https://github.com/openUC2/UC2-GIT/tree/master)
-    # https://doi.org/10.5281/zenodo.4041339
+def initialize_propagator(dict_mesh,dict_GSA):
 
-    y_mesh                                = dict_mesh["y_mesh"]
-    ny                                    = np.size(y_mesh)
-    dy                                    = y_mesh[1]-y_mesh[0]
+    # Store the arrays needed by the function propagate_field:
+    # - spatial_frequencies_y, spatial_frequencies_z : spatial frequencies of the discrete Fourier transform [1/m]
+    # - propagator_phase_ov_distance                 : phase of the propagator divided by the propagation distance [rad/m]
+    # - propagating_frequencies                      : False for the spatial frequencies larger than 1/lambda_0 (evanescent waves)
 
-    z_mesh                                = dict_mesh["z_mesh"]
-    nz                                    = np.size(z_mesh)
-    dz                                    = z_mesh[1]-z_mesh[0]
+    y_mesh                      = dict_mesh["y_mesh"  ]
+    z_mesh                      = dict_mesh["z_mesh"  ]
+    lambda_0                    = dict_GSA ["lambda_0"]
 
-    # spatial frequencies of the discrete Fourier transform, with the zero frequency at the center of the array
-    fy                                    = np.fft.fftshift(np.fft.fftfreq(ny,d=dy))
-    fz                                    = np.fft.fftshift(np.fft.fftfreq(nz,d=dz))
+    spatial_frequencies_y       = np.fft.fftfreq(np.size(y_mesh),d=y_mesh[1]-y_mesh[0])
+    spatial_frequencies_z       = np.fft.fftfreq(np.size(z_mesh),d=z_mesh[1]-z_mesh[0])
 
-    fy2_plus_fz2                          = (np.square(fy[:,np.newaxis])+np.square(fz[np.newaxis,:])) * np.ones(shape=(ny,nz))
-    fy2_plus_fz2[fy2_plus_fz2>(1. / dict_GSA["lambda_0"])**2]  = 0.
+    fy2_plus_fz2                = np.square(spatial_frequencies_y[:,np.newaxis]) + np.square(spatial_frequencies_z[np.newaxis,:])
+    propagating_frequencies     = fy2_plus_fz2 < (1./lambda_0)**2
 
-    # The Fresnel propagator is a phase given by the following exponential, 
-    # i.e. exp[-i*(k_y**2+k_z**2)/(2*k_0) + i*k0]*x, where x is propagation distance,
-    # which corresponds to the Fourier Transform of the Fresnel impulse response.
-    Fresnel_phase_ov_distance             =   - np.pi * dict_GSA["lambda_0"] * fy2_plus_fz2
-    Fresnel_phase_ov_distance            += 2 * np.pi / dict_GSA["lambda_0"]
+    if dict_GSA["propagator"] == "angular_spectrum":
+        # 2*pi*sqrt(1/lambda_0**2-fy**2-fz**2), without paraxial approximation
+        propagator_phase_ov_distance = 2*np.pi*np.sqrt(np.maximum((1./lambda_0)**2-fy2_plus_fz2,0.))
+    else:
+        # Fresnel propagator, i.e. paraxial approximation of the angular spectrum propagator.
+        # It corresponds to the Fourier Transform of the Fresnel impulse response. Adapted from
+        # https://github.com/openUC2/UC2-GIT/blob/master/WORKSHOP/INLINE-HOLOGRAMM/PYTHON/FresnelPropagator.py
+        # from the UC2 - Open and Modular Optical Toolbox (https://github.com/openUC2/UC2-GIT/tree/master)
+        # https://doi.org/10.5281/zenodo.4041339
+        propagator_phase_ov_distance = 2*np.pi/lambda_0 - np.pi*lambda_0*fy2_plus_fz2
 
-    dict_GSA["Fresnel_phase_ov_distance"] = Fresnel_phase_ov_distance
-    
+    dict_GSA["spatial_frequencies_y"       ] = spatial_frequencies_y
+    dict_GSA["spatial_frequencies_z"       ] = spatial_frequencies_z
+    dict_GSA["propagating_frequencies"     ] = propagating_frequencies
+    dict_GSA["propagator_phase_ov_distance"] = propagator_phase_ov_distance
+
     return dict_GSA
+
+def anti_aliasing_window(distance,dict_mesh,dict_GSA):
+
+    # This function returns a boolean array, False for the spatial frequencies removed during the propagation.
+    # The phase of the propagator must change by less than pi between two adjacent spatial frequencies,
+    # which are separated by 1/Ly and 1/Lz, where Ly and Lz are the sizes of the grid.
+    # The frequencies not satisfying this condition represent waves that would leave the grid
+    # and enter again from the opposite side. See K. Matsushima and T. Shimobaba,
+    # Optics Express 17, 22, 19662-19673 (2009) https://doi.org/10.1364/OE.17.019662
+
+    y_mesh = dict_mesh["y_mesh"]
+    z_mesh = dict_mesh["z_mesh"]
+    Ly     = np.size(y_mesh)*(y_mesh[1]-y_mesh[0])
+    Lz     = np.size(z_mesh)*(z_mesh[1]-z_mesh[0])
+
+    # sqrt(1/lambda_0**2-fy**2-fz**2) for the angular spectrum propagator, 1/lambda_0 for the Fresnel propagator
+    if dict_GSA["propagator"] == "angular_spectrum":
+        longitudinal_frequency = dict_GSA["propagator_phase_ov_distance"]/(2*np.pi)
+    else:
+        longitudinal_frequency = 1./dict_GSA["lambda_0"]
+
+    window  = dict_GSA["propagating_frequencies"].copy()
+    window &= 2*np.abs(distance*dict_GSA["spatial_frequencies_y"][:,np.newaxis]) <= Ly*longitudinal_frequency
+    window &= 2*np.abs(distance*dict_GSA["spatial_frequencies_z"][np.newaxis,:]) <= Lz*longitudinal_frequency
+
+    return window
+
+def propagate_field(E,distance,dict_mesh,dict_GSA):
+
+    # Propagate the field E by the given distance, through IFFT[FFT[E]*propagator].
+    # A negative distance corresponds to a back-propagation.
+    propagator = np.exp(1j*dict_GSA["propagator_phase_ov_distance"]*distance)*anti_aliasing_window(distance,dict_mesh,dict_GSA)
+
+    return np.fft.ifft2(np.fft.fft2(E)*propagator)

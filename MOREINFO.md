@@ -306,8 +306,17 @@ This option is activated with the boolean `dict_GSA["use_initial_Gaussian_phase"
 Implemented in `field_reconstruction/GSA_loop.py`.
 
 The version of the GSA without mode decomposition included in the repository 
-uses a Fresnel propagator to compute the estimate of the field at each plane
-in the GSA loop. 
+uses a propagator in the frequency domain to compute the estimate of the field at each plane
+in the GSA loop. It can be chosen with `dict_GSA["propagator"]`:
+- `"Fresnel"` (default): Fresnel propagator, valid in the paraxial approximation;
+- `"angular_spectrum"`: angular spectrum propagator, without paraxial approximation.
+
+With both propagators, the spatial frequencies for which the phase of the propagator is not resolved
+on the grid are set to zero to prevent aliasing, as in [Matsushima2009].
+The maximum spatial frequency retained decreases with the propagation distance
+and increases with the size of the grid.
+
+This algorithm is provided mainly as a reference for comparisons with the GSA-MD.
 
 No `dict_mode_basis` is created for the execution of this algorithm.
 
@@ -357,5 +366,5 @@ grid is consistent with the preprocessed data.
 .. [Moulanier2023b] 
     I. Moulanier et al., Modeling of the driver transverse profile for laser wakefield electron acceleration at APOLLON research facility, Physics of Plasmas 30, 053109 (2023) https://doi.org/10.1063/5.0142894
 
-
-
+.. [Matsushima2009]
+    K. Matsushima and T. Shimobaba, Band-Limited Angular Spectrum Method for Numerical Simulation of Free-Space Propagation in Far and Near Fields, Optics Express 17, 22, 19662-19673 (2009) https://doi.org/10.1364/OE.17.019662

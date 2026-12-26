@@ -4,6 +4,7 @@
 ###### during the GSA field reconstruction
 
 from ..mode_basis    import *
+from .reconstruction_utilities import propagate_field
 from scipy.fft import fft2, ifft2, fftshift, ifftshift
 import numpy               as np
 import scipy.constants     as sc
@@ -91,10 +92,7 @@ def compute_error_and_dump_output(iter,dict_image_preprocessing,dict_mesh,dict_G
             if i_plane == ref_plane_index:
                 E_reconstruction   = E_field_ref_plane
             else:
-                E_reconstruction   = np.fft.ifft2(np.fft.ifftshift(
-                                         np.fft.fftshift(np.fft.fft2(E_field_ref_plane)) 
-                                             * np.exp(1j*dict_GSA["Fresnel_phase_ov_distance"]*(plane_x_coordinates[i_plane]-plane_x_coordinates[ref_plane_index]))
-                                                                 ))
+                E_reconstruction   = propagate_field(E_field_ref_plane,plane_x_coordinates[i_plane]-plane_x_coordinates[ref_plane_index],dict_mesh,dict_GSA)
                                                                  
         fluence_reconstruction             = np.abs(E_reconstruction)**2
         # error_fit_at_plane[i_plane]        = np.sum((weights_geometry*fluence_exp_images[i_plane,:,:])[inside_r_max])
@@ -297,10 +295,7 @@ def cartesian_geometry_save_reconstructed_fluence_and_lineouts_axis_y_and_z(dict
             if (i_plane==ref_plane_index):
                 E_reconstruction = E_field_ref_plane
             else:                
-                E_reconstruction = np.fft.ifft2(np.fft.ifftshift(
-                                       np.fft.fftshift(np.fft.fft2(E_field_ref_plane)) 
-                                           * np.exp(1j*dict_GSA["Fresnel_phase_ov_distance"]*(plane_x_coordinates[i_plane]-plane_x_coordinates[ref_plane_index]))
-                                                                ))
+                E_reconstruction = propagate_field(E_field_ref_plane,plane_x_coordinates[i_plane]-plane_x_coordinates[ref_plane_index],dict_mesh,dict_GSA)
                                                                 
             fluence_reconstruction_cartesian[i_plane,:,:]  = np.square(np.absolute(E_reconstruction))
             

@@ -154,6 +154,7 @@ if dict_GSA["use_Mode_Decomposition"] == True:
 
 else:
     dict_GSA["waist_gaussian_beam_phase"]               = waist_0        # [m] waist of an initial Gaussian phase
+    dict_GSA["propagator"               ]               = "Fresnel"      # "Fresnel" or "angular_spectrum"
 
 
 

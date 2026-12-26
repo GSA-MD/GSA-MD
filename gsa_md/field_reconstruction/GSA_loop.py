@@ -2,11 +2,11 @@
 
 ###### This file contains the initialization and iteration loop of the GSA
 ###### i.e. the Gerchberg-Saxton Algorithm without Mode Decomposition,
-###### with Fresnel propagator in the frequency domain
+###### with a propagator in the frequency domain (Fresnel or angular spectrum)
 ###### It works only in cartesian geometry
 ###### If you are aware of the existence of a cylindrical version, let us know!
 
-from .reconstruction_utilities   import initialize_Fresnel_phase_ov_distance,correct_field_amplitude
+from .reconstruction_utilities   import initialize_propagator,propagate_field,correct_field_amplitude
 from .reconstruction_diagnostics import *
 from scipy.fft                   import fft2, ifft2, fftshift, ifftshift
 from scipy.ndimage               import median_filter
@@ -23,8 +23,8 @@ def GSA(dict_image_preprocessing,dict_mesh,dict_GSA):
     E_field_ref_plane                = field_amplitude_exp[ref_plane_index,:,:]
     measured_ref_plane               = dict_image_preprocessing["inside_r_max_and_measured"][ref_plane_index] | ~dict_image_preprocessing["inside_r_max"]
     
-    ##### Create the frequency parabola mesh used in the Fresnel propagator
-    dict_GSA                         = initialize_Fresnel_phase_ov_distance(dict_mesh,dict_GSA)
+    ##### Create the arrays used by the propagator
+    dict_GSA                         = initialize_propagator(dict_mesh,dict_GSA)
     
     ##### Create list of planes where the loop will iterate (i.e. all planes except the reference plane)
     
@@ -46,21 +46,16 @@ def GSA(dict_image_preprocessing,dict_mesh,dict_GSA):
                 # sqrt(Fluence)*exp(1j*initial_gaussian_beam_phase) and each of the modes in the dict_mode_basis
                 E_field_ref_plane = E_field_ref_plane * np.exp(1j*dict_GSA["initial_gaussian_beam_phase"])
             
-            # Reconstruct the field using the IFFT[FFT[E_field_ref]*FresnelPropagator]
-            E_reconstructed       = np.fft.ifft2(np.fft.ifftshift(
-                                        np.fft.fftshift(np.fft.fft2(E_field_ref_plane))
-                                            * np.exp(1j*dict_GSA["Fresnel_phase_ov_distance"]*(plane_x_coordinates[i_plane]-plane_x_coordinates[ref_plane_index]))
-                                            ))
+            # Propagate the field from the reference plane to this plane
+            distance              = plane_x_coordinates[i_plane]-plane_x_coordinates[ref_plane_index]
+            E_reconstructed       = propagate_field(E_field_ref_plane,distance,dict_mesh,dict_GSA)
             E_reconstructed[~dict_image_preprocessing["inside_r_max"]] = 0.
             
             # amplitude correction bases on how far the field amplitude is from the experimental one
             E_corrected           = correct_field_amplitude(E_reconstructed[:,:],field_amplitude_exp[i_plane, :, :],dict_image_preprocessing,i_plane)
             
-            # Back-propagate the field to the first plane using the IFFT[FFT[E_corrected]*InverseFresnelPropagator]                                                       
-            E_field_ref_plane     = np.fft.ifft2(np.fft.ifftshift(
-                                        np.fft.fftshift(np.fft.fft2(E_corrected))
-                                            * np.exp(-1j*dict_GSA["Fresnel_phase_ov_distance"]*(plane_x_coordinates[i_plane]-plane_x_coordinates[ref_plane_index]))
-                                                                     ))
+            # Back-propagate the field to the reference plane
+            E_field_ref_plane     = propagate_field(E_corrected,-distance,dict_mesh,dict_GSA)
             E_field_ref_plane[~dict_image_preprocessing["inside_r_max"]] = 0.
             
             # amplitude correction bases on how far the field amplitude is from the experimental one                                                 
