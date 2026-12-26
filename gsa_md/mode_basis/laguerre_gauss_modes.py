@@ -317,7 +317,7 @@ def compute_helical_LG_coefficients_numba(Coeffs_LG_pl, Max_LG_index_l, energy_r
     return Coeffs_LG_pl
 
 @njit(parallel=True)
-def compute_sinusoidal_LG_coefficients_numba(Coeffs_LG_pl, Max_LG_index_l, energy_reference_plane, field, LG_fields_at_x_r, LG_fields_at_theta, dtheta, r_mesh, dr,inside):
+def compute_sinusoidal_LG_coefficients_numba(Coeffs_LG_pl, Max_LG_index_l, energy_reference_plane, field, LG_fields_at_x_r, LG_fields_at_theta, dtheta, r_mesh, dr):
 
     # Precompute common multipliers
     r_mesh_dr_dtheta = r_mesh * dr * dtheta
@@ -341,7 +341,7 @@ def compute_sinusoidal_LG_coefficients_numba(Coeffs_LG_pl, Max_LG_index_l, energ
             for i_r in range(LG_fields_at_x_r.shape[2]):
                 for i_theta in range(LG_fields_at_theta.shape[1]):
                     sum_sin_l += field[i_r, i_theta] * LG_fields_at_x_r[p, l, i_r].conjugate() * np.imag(LG_fields_at_theta[l, i_theta]) * r_mesh_dr_dtheta[i_r]
-            Coeffs_LG_pl[p, neg_l_index] = sum_sin_l  # Update after accumulation
+            Coeffs_LG_pl[p, sin_l_index] = sum_sin_l  # Update after accumulation
     
     # Normalize the coefficients
     mode_energy_sum  = np.sum(np.square(np.abs(Coeffs_LG_pl)))
