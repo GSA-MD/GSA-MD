@@ -3,7 +3,9 @@ from .reconstruction_utilities import (
     compute_experimental_field_amplitudes,
     gaussian_phase,
     correct_field_amplitude,
-    initialize_Fresnel_phase_ov_distance
+    initialize_propagator,
+    anti_aliasing_window,
+    propagate_field
 )
 
 from .GSA_loop import (
@@ -33,7 +35,9 @@ __all__ = [
     'compute_experimental_field_amplitudes',
     'gaussian_phase',
     'correct_field_amplitude',
-    'initialize_Fresnel_phase_ov_distance',
+    'initialize_propagator',
+    'anti_aliasing_window',
+    'propagate_field',
     'GSA',
     'GSA_MD',
     'field_reconstruction_GSA',
