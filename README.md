@@ -36,11 +36,16 @@ Then, `git clone` the code repository from GitHub.
 Afterwards, open a Linux-like command line window, navigate to the downloaded code directory `gsa_md`
 and run the installation command 
 
-`python3 -m pip install .`
+`python3 -m pip install -e .`
+
+With the option `-e` (editable installation), Python uses directly the files in this directory.
+Thus, the directory must not be moved or deleted after the installation, and the changes to the code
+are taken into account without installing it again.
+This option is necessary to run the example in `main.py`, which reads the files in the directory `examples`.
 
 To install also the optional `numba` library (see the section on the computing time), use instead
 
-`python3 -m pip install ".[numba]"`
+`python3 -m pip install -e ".[numba]"`
 
 If you prefer to use a virtual environment, activate it before the installation through `pip`.
 
