@@ -67,6 +67,15 @@ You can adapt these scripts (or merge them into one file) to use the `gsa_md` li
 The file `examples/reconstruct_laser_HZDR_dataset/generate_input_files.py` contains useful comments 
 to guide the user in the definition of the reconstruction inputs.
 
+### Tutorials
+The directory `tutorials` contains tutorials in the form of Jupyter notebooks. They can be read directly on GitHub.
+- `tutorial_1_first_reconstruction.ipynb`: step by step reconstruction of a laser field from the fluence images in `examples/reconstruct_laser_HZDR_dataset/HZDR_dataset`.
+
+To run them, install the code in editable mode and Jupyter, then open the notebooks from the root directory of the repository:
+
+`python3 -m pip install -e . notebook`
+
+`python3 -m jupyter notebook tutorials`
 
 ### Tests
 The directory `tests` contains short tests of the mode operations, of the propagators and of a complete reconstruction.
