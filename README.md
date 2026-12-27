@@ -63,6 +63,17 @@ The file `examples/reconstruct_laser_HZDR_dataset/generate_input_files.py` conta
 to guide the user in the definition of the reconstruction inputs.
 
 
+### Tests
+The directory `tests` contains short tests of the mode operations, of the propagators and of a complete reconstruction.
+To run them, install the code in editable mode and `pytest`, then launch `pytest` from the root directory of the repository:
+
+`python3 -m pip install -e . pytest`
+
+`python3 -m pytest tests`
+
+If `numba` is not installed, the tests of the operations with `numba` are skipped.
+The same tests are automatically run by GitHub at every push and pull request.
+
 ### Computing time
 The projections on the mode basis and the field reconstructions from the mode coefficients
 are the most frequent operations of the GSA-MD. In this repository they are computed with matrix products, using the fact that
