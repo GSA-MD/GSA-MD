@@ -78,7 +78,7 @@ dict_image_preprocessing = {
                             "threshold"                       : 5e-4,          # noise threshold for postprocessing, [fluence units] 1e-4
                             "r_max_coordinate_change"         : 100e-6,        # [m] Radius above which fluence is set to zero in the preprocessing (see allow_partially_measured_planes)
                             "allow_partially_measured_planes" : True,          # if False, r_max_coordinate_change must not exceed the distance between an image center and the nearest image edge; if True, the points outside the images are treated as not measured
-                            "median_filter_size"              : 10,            # size in pixel of the 2D filter applied to the input images
+                            "median_filter_size"              : 10,            # size in pixels of the 2D median filter applied to the input images; if 0, no filter is applied
                             "index_reference_plane"           : index_reference_plane,
                            }       
 

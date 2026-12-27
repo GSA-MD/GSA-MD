@@ -113,8 +113,9 @@ def check_preprocessing_and_mesh_inputs(dict_image_preprocessing,dict_mesh):
     if "allow_partially_measured_planes" not in dict_image_preprocessing.keys():
         dict_image_preprocessing["allow_partially_measured_planes"] = False
 
-    if "median_filter_size" not in dict_image_preprocessing.keys(): 
-        dict_image_preprocessing["median_filter_size"] = 4
+    # size of the 2D median filter applied to the input images [pixels], if it is 0 no filter is applied
+    if "median_filter_size" not in dict_image_preprocessing.keys():
+        dict_image_preprocessing["median_filter_size"] = 0
     
     # the size of the converted image
     if dict_image_preprocessing["geometry"]=="cylindrical":
@@ -170,11 +171,12 @@ def filter_and_remove_background_from_input_images(dict_image_preprocessing):
     # filter and subtract the minimum from input fluence image
     # Normalize the images and apply threshold
     filtered_images_no_background_noise = np.zeros_like(input_fluence_images)
+    if dict_image_preprocessing["median_filter_size"]<=1:
+        print("No median filter is used for fluence image preprocessing.\n")
     for i_plane in range(np.size(input_fluence_images[:,0,0])):
         if dict_image_preprocessing["median_filter_size"]>1:
             filtered_images_no_background_noise[i_plane,:,:] = median_filter(input_fluence_images[i_plane,:,:], size = dict_image_preprocessing["median_filter_size"])
-        elif (dict_image_preprocessing["median_filter_size"]<=1):
-            print("No median filter is used for fluence image preprocessing.\n")
+        else:
             filtered_images_no_background_noise[i_plane,:,:] = input_fluence_images[i_plane,:,:]
         filtered_images_no_background_noise[i_plane,:,:]-= np.amin(filtered_images_no_background_noise[i_plane,:,:])
 

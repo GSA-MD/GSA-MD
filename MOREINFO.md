@@ -78,10 +78,12 @@ The user must provide a `dict_image_preprocessing["length_per_pixel"]` in meters
 i.e. the minimum resolution of of the images. This value must be the same 
 for each fluence image.
 
-In the preprocessing, the background noise is reduced with a 2D median filter 
-with size `dict_image_preprocessing["median_filter_size"]`, then values 
-below `dict_image_preprocessing["threshold"]` are set to zero, 
-then the minimum of the images is set to zero.
+In the preprocessing, the noise can be reduced with a 2D median filter
+with size `dict_image_preprocessing["median_filter_size"]` in pixels.
+By default this size is 0, i.e. no filter is applied. Noisy images can reduce
+the accuracy of the reconstruction.
+Then, the minimum of each image is subtracted from it, and the values
+below `dict_image_preprocessing["threshold"]` are set to zero.
 
 The position of the planes on the laser propagation axis is provided by the user in `dict_mesh[""plane_x_coordinates"].`
 Depending on the `dict_image_preprocessing["geometry"]`, the fluence images will be 
