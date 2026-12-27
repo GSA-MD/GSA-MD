@@ -97,8 +97,8 @@ This can be slightly faster for Laguerre-Gauss modes and a small number of point
 When publishing simulation results involving the GSA-MD, please cite the following article and repositories:
 
 I. Moulanier et al, Fast laser field reconstruction method based on a Gerchberg–Saxton algorithm 
-with mode decomposition, Journal of the Optical Society of America B, 40, 9, 2450 (2022), 
-https://doi.org/10.1364/JOSAB.489884`
+with mode decomposition, Journal of the Optical Society of America B, 40, 9, 2450 (2023),
+https://doi.org/10.1364/JOSAB.489884
 
 ...
 
@@ -111,7 +111,7 @@ their participation in any subsequent publication or or presentation.
 
 [GSA1972] R. W. Gerchberg, and W. O. Saxton, A practical algorithm for the determination of the phase from image and diffraction plane pictures, Optik 35, 237 (1972).
 
-[Moulanier2023a] I. Moulanier et al, Fast laser field reconstruction method based on a Gerchberg–Saxton algorithm with mode decomposition, Journal of the Optical Society of America B, 40, 9, 2450 (2022), https://doi.org/10.1364/JOSAB.489884`
+[Moulanier2023a] I. Moulanier et al, Fast laser field reconstruction method based on a Gerchberg–Saxton algorithm with mode decomposition, Journal of the Optical Society of America B, 40, 9, 2450 (2023), https://doi.org/10.1364/JOSAB.489884
 
 [Moulanier2023b] I. Moulanier et al., Modeling of the driver transverse profile for laser wakefield electron acceleration at APOLLON research facility, Physics of Plasmas 30, 053109 (2023) https://doi.org/10.1063/5.0142894
 
