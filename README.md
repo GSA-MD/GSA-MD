@@ -78,14 +78,15 @@ To run them, install the code in editable mode and Jupyter, then open the notebo
 `python3 -m jupyter notebook tutorials`
 
 ### Tests
-The directory `tests` contains short tests of the mode operations, of the propagators and of a complete reconstruction.
-To run them, install the code in editable mode and `pytest`, then launch `pytest` from the root directory of the repository:
+The directory `tests` contains short tests of the mode operations, of the propagators and of a complete reconstruction,
+and checks that the tutorials run without errors.
+To run them, install the code in editable mode, `pytest` and the libraries to run the notebooks, then launch `pytest` from the root directory of the repository:
 
-`python3 -m pip install -e . pytest`
+`python3 -m pip install -e . pytest nbclient ipykernel`
 
 `python3 -m pytest tests`
 
-If `numba` is not installed, the tests of the operations with `numba` are skipped.
+If `numba` is not installed, the tests of the operations with `numba` are skipped. If `nbclient` or `ipykernel` is not installed, the test of the tutorials is skipped.
 The same tests are automatically run by GitHub at every push and pull request.
 
 ### Computing time

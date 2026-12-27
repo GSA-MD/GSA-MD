@@ -27,8 +27,8 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install the code and pytest
-        run: python -m pip install ${{ matrix.packages }} pytest
+      - name: Install the code and the libraries for the tests
+        run: python -m pip install ${{ matrix.packages }} pytest nbclient ipykernel
       - name: Show the installed versions
         run: python -m pip list
       - name: Run the tests
