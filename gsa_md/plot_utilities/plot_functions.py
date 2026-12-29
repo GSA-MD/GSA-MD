@@ -138,8 +138,8 @@ def plot_diffraction(dict_image_preprocessing,dict_mesh,dict_GSA,fig_1e2_width_y
 
         axis_y_circular               = np.hstack([-np.flipud(dict_mesh["r_mesh"]),dict_mesh["r_mesh"]])
         axis_z_circular               = np.hstack([-np.flipud(dict_mesh["r_mesh"]),dict_mesh["r_mesh"]])
-        axis_z_cartesian              = dict_mesh  ["y_mesh"]
-        axis_y_cartesian              = dict_mesh  ["z_mesh"] 
+        axis_y_cartesian              = dict_mesh  ["y_mesh"]
+        axis_z_cartesian              = dict_mesh  ["z_mesh"]
 
         fluence_reconstruction_axis_y = dict_GSA["fluence_reconstruction_circular_axis_y"]
         fluence_reconstruction_axis_z = dict_GSA["fluence_reconstruction_circular_axis_z"]  
@@ -332,6 +332,8 @@ def plot_lineouts(dict_image_preprocessing, dict_mesh,dict_GSA,max_radius_for_pl
     
     if dict_image_preprocessing["geometry"] == "cylindrical":
         color_GSA = "limegreen"
+        # axis of the lineouts in cylindrical geometry, the same along y and z
+        axis_circular = np.hstack([-np.flipud(dict_mesh["r_mesh"]),dict_mesh["r_mesh"]])
     else:
         color_GSA = "fuchsia"
     # Plot the data
@@ -348,8 +350,8 @@ def plot_lineouts(dict_image_preprocessing, dict_mesh,dict_GSA,max_radius_for_pl
             if plot_cartesian_experimental_fluence:
                 ax_y.plot(dict_mesh["y_mesh"]/1e-6, dict_GSA["fluence_exp_cartesian_axis_y"       ][i_plane,:],c="k",lw=2)
             if plot_cylindrical_experimental_fluence:
-                ax_y.plot(dict_mesh["y_mesh"]/1e-6, dict_GSA["fluence_exp_circular_axis_y"        ][i_plane,:],c="c",lw=2,linestyle="--",dashes=(4, 4))
-            ax_y.plot(dict_mesh["y_mesh"]/1e-6, dict_GSA["fluence_reconstruction_circular_axis_y" ][i_plane,:],c=color_GSA,lw=2,linestyle="--",dashes=(2, 4))
+                ax_y.plot(axis_circular/1e-6, dict_GSA["fluence_exp_circular_axis_y"        ][i_plane,:],c="c",lw=2,linestyle="--",dashes=(4, 4))
+            ax_y.plot(axis_circular/1e-6, dict_GSA["fluence_reconstruction_circular_axis_y" ][i_plane,:],c=color_GSA,lw=2,linestyle="--",dashes=(2, 4))
         else:
             if plot_cartesian_experimental_fluence:
                 ax_y.plot(dict_mesh["y_mesh"]/1e-6, dict_GSA["fluence_exp_cartesian_axis_y"       ][i_plane,:],c="k",lw=2)
@@ -367,14 +369,14 @@ def plot_lineouts(dict_image_preprocessing, dict_mesh,dict_GSA,max_radius_for_pl
                 if plot_cartesian_experimental_fluence:
                     ax_z.plot(dict_mesh["z_mesh"]/1e-6, dict_GSA["fluence_exp_cartesian_axis_z"       ][i_plane,:],c="k",lw=2,label="EXP, cart. grid")
                 if plot_cylindrical_experimental_fluence:
-                    ax_z.plot(dict_mesh["z_mesh"]/1e-6, dict_GSA["fluence_exp_circular_axis_z"        ][i_plane,:],c="c",lw=2,linestyle="--",dashes=(4, 4),label="EXP, cyl. grid")
-                ax_z.plot(dict_mesh["z_mesh"]/1e-6, dict_GSA["fluence_reconstruction_circular_axis_z" ][i_plane,:],c=color_GSA,lw=2,linestyle="--",dashes=(2, 4),label="GSA-MD, cyl. grid")
+                    ax_z.plot(axis_circular/1e-6, dict_GSA["fluence_exp_circular_axis_z"        ][i_plane,:],c="c",lw=2,linestyle="--",dashes=(4, 4),label="EXP, cyl. grid")
+                ax_z.plot(axis_circular/1e-6, dict_GSA["fluence_reconstruction_circular_axis_z" ][i_plane,:],c=color_GSA,lw=2,linestyle="--",dashes=(2, 4),label="GSA-MD, cyl. grid")
             else:
                 if plot_cartesian_experimental_fluence:
                     ax_z.plot(dict_mesh["z_mesh"]/1e-6, dict_GSA["fluence_exp_cartesian_axis_z"       ][i_plane,:],c="k",lw=2)
                 if plot_cylindrical_experimental_fluence:
-                    ax_z.plot(dict_mesh["z_mesh"]/1e-6, dict_GSA["fluence_exp_circular_axis_z"        ][i_plane,:],c="c",lw=2,linestyle="--",dashes=(4, 4))
-                ax_z.plot(dict_mesh["z_mesh"]/1e-6, dict_GSA["fluence_reconstruction_circular_axis_z" ][i_plane,:],c=color_GSA,lw=2,linestyle="--",dashes=(2, 4))
+                    ax_z.plot(axis_circular/1e-6, dict_GSA["fluence_exp_circular_axis_z"        ][i_plane,:],c="c",lw=2,linestyle="--",dashes=(4, 4))
+                ax_z.plot(axis_circular/1e-6, dict_GSA["fluence_reconstruction_circular_axis_z" ][i_plane,:],c=color_GSA,lw=2,linestyle="--",dashes=(2, 4))
         
         else:
             

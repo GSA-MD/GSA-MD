@@ -233,7 +233,7 @@ def cylindrical_geometry_save_reconstructed_fluence_and_lineouts_axis_y_and_z(di
         if ny%2==0:                      
             fluence_exp_cartesian_axis_z [i_plane,:]      = 0.5*(fluence_exp_cartesian           [i_plane,ny//2-1,:]+fluence_exp_cartesian           [i_plane,ny//2,:])
         else:
-            fluence_exp_cartesian_axis_y [i_plane,:]      =      fluence_exp_cartesian           [i_plane,ny//2,:]
+            fluence_exp_cartesian_axis_z [i_plane,:]      =      fluence_exp_cartesian           [i_plane,ny//2,:]
             
             
     dict_GSA["fluence_reconstruction_circular"       ] = fluence_reconstruction_circular

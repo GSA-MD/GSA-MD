@@ -407,7 +407,10 @@ def transfer_fluence_images_to_cylindrical_grid(dict_image_preprocessing,dict_me
     fluence_exp_images_circular[fluence_exp_images_circular < 0.] = 0.
     
     # save a the experimental images also in a centered cartesian grid, to check the accuracy of the coordinate change
-    dict_image_preprocessing,dict_mesh = transfer_fluence_images_to_cartesian_grid(dict_image_preprocessing,dict_mesh,ny=2*np.size(r_mesh),nz=2*np.size(r_mesh))
+    # the number of points of this grid along y (z) must be even or odd as the one of the input images
+    ny_cartesian_grid = 2*np.size(r_mesh)+width %2
+    nz_cartesian_grid = 2*np.size(r_mesh)+height%2
+    dict_image_preprocessing,dict_mesh = transfer_fluence_images_to_cartesian_grid(dict_image_preprocessing,dict_mesh,ny=ny_cartesian_grid,nz=nz_cartesian_grid)
     
     # Save the new variables
     dict_image_preprocessing["fluence_exp_images_circular"] = fluence_exp_images_circular 
