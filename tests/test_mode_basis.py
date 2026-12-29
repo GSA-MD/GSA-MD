@@ -66,6 +66,49 @@ def test_LG_projection_returns_initial_coefficients(LG_mode_type):
     # the tolerance is larger than for the HG modes due to the numerical integration along r
     assert np.linalg.norm(projected_coefficients-coefficients) < 1e-3
 
+# The mesh must contain at least 95% of the energy of each mode at all the planes, otherwise the execution must stop.
+# The plane out of focus is important with the smallest waist, which has the largest diffraction.
+waists_and_mesh_sizes = [
+                         # waist [m], maximum radius or half size of the mesh [m], the modes are inside the mesh
+                         (10e-6,150e-6,True ),
+                         (10e-6, 50e-6,False), # inside the mesh at the focus, but not at the plane out of focus
+                         (20e-6,150e-6,True ),
+                         (20e-6, 35e-6,False),
+                         (40e-6,250e-6,True ),
+                         (40e-6,100e-6,False),
+                         (80e-6,400e-6,True ),
+                         (80e-6,150e-6,False)
+                        ]
+
+@pytest.mark.parametrize("waist,mesh_size,modes_inside_mesh",waists_and_mesh_sizes)
+@pytest.mark.parametrize("LG_mode_type",["helical","sinusoidal"])
+def test_energy_check_of_LG_modes(LG_mode_type,waist,mesh_size,modes_inside_mesh):
+    dict_mesh       = {
+                       "plane_x_coordinates" : plane_x_coordinates,
+                       "r_mesh"              : (np.arange(400)+0.5)*mesh_size/400,
+                       "theta_mesh"          : 2*np.pi/36*np.arange(36)
+                      }
+    dict_mode_basis = {"waist_0": waist,"x_focus": 0.,"Max_LG_index_p": 4,"Max_LG_index_l": 2,"LG_mode_type": LG_mode_type}
+    if modes_inside_mesh:
+        store_LG_mode_basis_fields(lambda_0,dict_mesh,dict_mode_basis)
+    else:
+        with pytest.raises(SystemExit):
+            store_LG_mode_basis_fields(lambda_0,dict_mesh,dict_mode_basis)
+
+@pytest.mark.parametrize("waist,mesh_size,modes_inside_mesh",waists_and_mesh_sizes)
+def test_energy_check_of_HG_modes(waist,mesh_size,modes_inside_mesh):
+    dict_mesh       = {
+                       "plane_x_coordinates" : plane_x_coordinates,
+                       "y_mesh"              : np.linspace(-mesh_size,mesh_size,400),
+                       "z_mesh"              : np.linspace(-mesh_size,mesh_size,400)
+                      }
+    dict_mode_basis = {"waist_0": waist,"x_focus": 0.,"Max_HG_index_m": 8,"Max_HG_index_n": 8}
+    if modes_inside_mesh:
+        store_HG_mode_basis_fields(lambda_0,dict_mesh,dict_mode_basis)
+    else:
+        with pytest.raises(SystemExit):
+            store_HG_mode_basis_fields(lambda_0,dict_mesh,dict_mode_basis)
+
 def test_HG_operations_with_numba():
     pytest.importorskip("numba")
     dict_mode_basis        = create_HG_mode_basis(3,5)

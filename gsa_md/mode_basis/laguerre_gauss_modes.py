@@ -104,7 +104,7 @@ def LG_pl_field_x_r(lambda_0,p,l,dict_mesh,dict_mode_basis,check_total_power_int
     
     return LG_field_at_x_r
 
-def LG_pl_field_theta(l,dict_mesh,dict_mode_basis,check_total_power_integral="True"):
+def LG_pl_field_theta(l,dict_mesh,dict_mode_basis,check_total_power_integral=True):
     
     # This function returns the azimuthal part of the LG^{pl} field, at the angle theta.
     # For -l the result is the complex conjugate of the result for l.
@@ -135,7 +135,7 @@ def LG_pl_field_theta(l,dict_mesh,dict_mode_basis,check_total_power_integral="Tr
     
     return LG_field_at_theta
     
-def store_LG_mode_basis_fields(lambda_0,dict_mesh,dict_mode_basis,check_total_power_integral="True"):
+def store_LG_mode_basis_fields(lambda_0,dict_mesh,dict_mode_basis,check_total_power_integral=True):
                                         
     #### Create and store the arrays needed to define the field of the LG modes.
     #### One part depends on p,l,x,r, it will be stored in an array of shape (Max_LG_index_p+1,Max_LG_index_l+1,number_of_planes,nr)
