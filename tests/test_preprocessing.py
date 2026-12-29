@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+from scipy.ndimage import median_filter
 import matplotlib.pyplot as plt
 from gsa_md.image_preprocessing  import *
 from gsa_md.field_reconstruction import *
@@ -95,3 +96,20 @@ def test_saved_files_can_be_used_again(geometry,tmp_path,monkeypatch):
     saved_dict_image_preprocessing["r_max_coordinate_change"] = 30e-6
     new_dict_image_preprocessing,new_dict_mesh  = process_input_fluence_images(saved_dict_image_preprocessing,saved_dict_mesh)
     assert new_dict_image_preprocessing["r_max_effective"] == pytest.approx(30e-6)
+
+@pytest.mark.parametrize("median_filter_size",[0,1,4])
+def test_median_filter(median_filter_size,tmp_path,monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    dict_image_preprocessing,dict_mesh,_ = create_inputs("cylindrical",200,200)
+    # different noise in each image
+    random_generator                     = np.random.default_rng(0)
+    input_fluence_images                 = dict_image_preprocessing["input_fluence_images"]+random_generator.uniform(0.,0.01,size=(2,200,200))
+    dict_image_preprocessing.update({"input_fluence_images": input_fluence_images,"median_filter_size": median_filter_size})
+    dict_image_preprocessing,_           = process_input_fluence_images(dict_image_preprocessing,dict_mesh)
+    for i_plane in range(2):
+        expected_image                   = input_fluence_images[i_plane]
+        if median_filter_size>1:
+            expected_image               = median_filter(expected_image,size=median_filter_size)
+        expected_image                   = expected_image-np.amin(expected_image)
+        expected_image[expected_image<dict_image_preprocessing["threshold"]] = 0.
+        np.testing.assert_array_equal(dict_image_preprocessing["filtered_images_no_background_noise"][i_plane],expected_image)

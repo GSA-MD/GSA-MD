@@ -8,6 +8,7 @@ import scipy.signal      as signal
 import scipy.ndimage,os,sys,time
 from scipy.ndimage       import median_filter
 from scipy.ndimage       import map_coordinates
+from concurrent.futures  import ThreadPoolExecutor
 
 def process_input_fluence_images(dict_image_preprocessing,dict_mesh):
     
@@ -177,13 +178,22 @@ def filter_and_remove_background_from_input_images(dict_image_preprocessing):
     # filter and subtract the minimum from input fluence image
     # Normalize the images and apply threshold
     filtered_images_no_background_noise = np.zeros_like(input_fluence_images)
-    if dict_image_preprocessing["median_filter_size"]<=1:
+    number_of_planes                    = np.size(input_fluence_images[:,0,0])
+    median_filter_size                  = dict_image_preprocessing["median_filter_size"]
+
+    if median_filter_size>1:
+        # each image is filtered by a different thread
+        def apply_median_filter(i_plane):
+            filtered_images_no_background_noise[i_plane,:,:] = median_filter(input_fluence_images[i_plane,:,:],size=median_filter_size)
+        number_of_threads               = min(number_of_planes,os.cpu_count() or 1)
+        with ThreadPoolExecutor(number_of_threads) as thread_pool:
+            # list() waits for all the images and raises the errors of the threads, if any
+            list(thread_pool.map(apply_median_filter,range(number_of_planes)))
+    else:
         print("No median filter is used for fluence image preprocessing.\n")
-    for i_plane in range(np.size(input_fluence_images[:,0,0])):
-        if dict_image_preprocessing["median_filter_size"]>1:
-            filtered_images_no_background_noise[i_plane,:,:] = median_filter(input_fluence_images[i_plane,:,:], size = dict_image_preprocessing["median_filter_size"])
-        else:
-            filtered_images_no_background_noise[i_plane,:,:] = input_fluence_images[i_plane,:,:]
+        filtered_images_no_background_noise[:,:,:]           = input_fluence_images
+
+    for i_plane in range(number_of_planes):
         filtered_images_no_background_noise[i_plane,:,:]-= np.amin(filtered_images_no_background_noise[i_plane,:,:])
 
     filtered_images_no_background_noise[filtered_images_no_background_noise < threshold] = 0.0
