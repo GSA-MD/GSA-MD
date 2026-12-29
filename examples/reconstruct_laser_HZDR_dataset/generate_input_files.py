@@ -96,7 +96,7 @@ dict_mesh                = {
 # ntheta = 36 gives approximately the same error as ntheta = 720, in a much shorter time.
 if geometry=="cylindrical":
     dict_mesh              ["nr_converted_image"]      = 1600 
-    dict_mesh              ["ntheta"            ]      = 720 # Must be a multiple of 4! These points will sample the angle [0,2pi)
+    dict_mesh              ["ntheta"            ]      = 720 # Must be a multiple of 4. These points will sample the angle [0,2pi)
 else:
     dict_mesh              ["ny_converted_image"]      = 1600 
     dict_mesh              ["nz_converted_image"]      = 1600 
