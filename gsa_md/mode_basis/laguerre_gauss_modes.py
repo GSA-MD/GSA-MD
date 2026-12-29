@@ -232,32 +232,26 @@ def project_field_on_LG_modes(field,i_plane,dict_image_preprocessing,dict_mesh,d
     dr                     = r_mesh    [1]-r_mesh    [0]
     dtheta                 = theta_mesh[1]-theta_mesh[0]
     
-    LG_radial_part, LG_azimuthal_part = LG_radial_and_azimuthal_parts_at_plane(i_plane,dict_mode_basis)
-    
     # Compute the coefficients as scalar product with the LG modes
     if dict_mode_basis.get("use_numba",False):
         from .mode_basis_numba import compute_LG_coefficients_numba
+        LG_radial_part, LG_azimuthal_part = LG_radial_and_azimuthal_parts_at_plane(i_plane,dict_mode_basis)
         Coeffs_LG_pl       = compute_LG_coefficients_numba(energy_reference_plane,field,LG_radial_part,LG_azimuthal_part,dtheta,r_mesh,dr)
     else:
-        Coeffs_LG_pl       = compute_LG_coefficients(energy_reference_plane,field,LG_radial_part,LG_azimuthal_part,dtheta,r_mesh,dr)
+        LG_fields_at_r     = dict_mode_basis["LG_fields_at_x_r"][:,:,i_plane,:]
+        LG_azimuthal_part  = LG_azimuthal_part_all_modes(dict_mode_basis)
+        Coeffs_LG_pl       = compute_LG_coefficients(energy_reference_plane,field,LG_fields_at_r,LG_azimuthal_part,dtheta,r_mesh,dr)
     
     return Coeffs_LG_pl
 
-def LG_radial_and_azimuthal_parts_at_plane(i_plane,dict_mode_basis):
-    
-    # This function returns the two parts whose product is the LG^{pl} field at the plane i_plane,
+def LG_azimuthal_part_all_modes(dict_mode_basis):
+
+    # This function returns the part of the LG modes dependent on theta, shape (2*Max_LG_index_l+1,ntheta),
     # for all the azimuthal modes and with the same ordering used for the coefficients:
     # first l = 0,1,...,Max_LG_index_l, then l = -1,-2,...,-Max_LG_index_l for the helical modes;
     # first cos(l*theta) with l = 0,1,...,Max_LG_index_l, then sin(l*theta) with l = 1,2,...,Max_LG_index_l for the sinusoidal modes.
-    # LG_radial_part    : part dependent on r    , shape (Max_LG_index_p+1,2*Max_LG_index_l+1,nr)
-    # LG_azimuthal_part : part dependent on theta, shape (2*Max_LG_index_l+1,ntheta)
-    
-    Max_LG_index_l         = dict_mode_basis["Max_LG_index_l"    ]
-    LG_fields_at_theta     = dict_mode_basis["LG_fields_at_theta"]
 
-    # the radial part only depends on p,|l|
-    abs_l                  = np.hstack([np.arange(0,Max_LG_index_l+1),np.arange(1,Max_LG_index_l+1)])
-    LG_radial_part         = dict_mode_basis["LG_fields_at_x_r"  ][:,abs_l,i_plane,:]
+    LG_fields_at_theta     = dict_mode_basis["LG_fields_at_theta"]
 
     if (dict_mode_basis["LG_mode_type"]=="helical"):
         # the azimuthal part for -l is the conjugate of the azimuthal part for l
@@ -265,14 +259,39 @@ def LG_radial_and_azimuthal_parts_at_plane(i_plane,dict_mode_basis):
     elif (dict_mode_basis["LG_mode_type"]=="sinusoidal"):
         LG_azimuthal_part  = np.vstack([np.real(LG_fields_at_theta),np.imag(LG_fields_at_theta[1:,:])])
 
+    return LG_azimuthal_part
+
+def LG_radial_and_azimuthal_parts_at_plane(i_plane,dict_mode_basis):
+
+    # This function returns the two parts whose product is the LG^{pl} field at the plane i_plane,
+    # for all the azimuthal modes, with the ordering described in LG_azimuthal_part_all_modes.
+    # LG_radial_part    : part dependent on r    , shape (Max_LG_index_p+1,2*Max_LG_index_l+1,nr)
+    # LG_azimuthal_part : part dependent on theta, shape (2*Max_LG_index_l+1,ntheta)
+    
+    Max_LG_index_l         = dict_mode_basis["Max_LG_index_l"    ]
+
+    # the radial part only depends on p,|l|
+    abs_l                  = np.hstack([np.arange(0,Max_LG_index_l+1),np.arange(1,Max_LG_index_l+1)])
+    LG_radial_part         = dict_mode_basis["LG_fields_at_x_r"  ][:,abs_l,i_plane,:]
+    LG_azimuthal_part      = LG_azimuthal_part_all_modes(dict_mode_basis)
+
     return LG_radial_part, LG_azimuthal_part
 
-def compute_LG_coefficients(energy_reference_plane,field,LG_radial_part,LG_azimuthal_part,dtheta,r_mesh,dr):
+# In the next functions, LG_fields_at_r is the part of the LG modes dependent on r, shape (Max_LG_index_p+1,Max_LG_index_l+1,nr).
+# It only depends on p,|l|, so the operations on r are done first for the azimuthal modes of index 0,1,...,Max_LG_index_l,
+# then for the others using LG_fields_at_r[:,1:,:]. In this way the modes are not copied.
+
+def compute_LG_coefficients(energy_reference_plane,field,LG_fields_at_r,LG_azimuthal_part,dtheta,r_mesh,dr):
     # Since the LG^{pl} field is the product of a radial part and an azimuthal part, the integral over r,theta
     # is computed in two steps: first the integral over theta for each l, then the integral over r for each p,l
     field_integrated_along_theta = np.dot(field,np.conjugate(LG_azimuthal_part).T) * dtheta              # shape (nr,2*Max_LG_index_l+1)
-    integrand_along_r            = field_integrated_along_theta * r_mesh[:,np.newaxis] * dr
-    Coeffs_LG_pl                 = np.einsum("plr,rl->pl",np.conjugate(LG_radial_part),integrand_along_r,optimize=True)
+    # The integral along r of conjugate(LG)*integrand is computed as the conjugate of the integral of LG*conjugate(integrand),
+    # because the integrand is a much smaller array than the one with the modes
+    conjugate_integrand_along_r  = np.conjugate(field_integrated_along_theta * r_mesh[:,np.newaxis] * dr)
+    number_of_abs_l              = LG_fields_at_r.shape[1]
+    Coeffs_LG_pl                 = np.conjugate(np.hstack([
+                                     np.einsum("plr,rl->pl",LG_fields_at_r        ,conjugate_integrand_along_r[:,:number_of_abs_l],optimize=True),
+                                     np.einsum("plr,rl->pl",LG_fields_at_r[:,1:,:],conjugate_integrand_along_r[:,number_of_abs_l:],optimize=True)]))
     
     # Normalize the coefficients
     mode_energy_sum              = np.sum(np.square(np.abs(Coeffs_LG_pl)))
@@ -283,20 +302,24 @@ def compute_LG_coefficients(energy_reference_plane,field,LG_radial_part,LG_azimu
 def LG_reconstruct_field_at_plane(Coeffs_LG_pl,i_plane,dict_mode_basis):
     
     # This function computes E(i_plane,r,theta) = sum_{pl} [ C_pl * LG^{pl}(i_plane,r,theta) ]
-    LG_radial_part, LG_azimuthal_part = LG_radial_and_azimuthal_parts_at_plane(i_plane,dict_mode_basis)
-    
     if dict_mode_basis.get("use_numba",False):
         from .mode_basis_numba import reconstruct_LG_E_numba
+        LG_radial_part, LG_azimuthal_part = LG_radial_and_azimuthal_parts_at_plane(i_plane,dict_mode_basis)
         E = reconstruct_LG_E_numba(Coeffs_LG_pl,LG_radial_part,LG_azimuthal_part)
     else:
-        E = reconstruct_LG_E(Coeffs_LG_pl,LG_radial_part,LG_azimuthal_part)
+        LG_fields_at_r    = dict_mode_basis["LG_fields_at_x_r"][:,:,i_plane,:]
+        LG_azimuthal_part = LG_azimuthal_part_all_modes(dict_mode_basis)
+        E = reconstruct_LG_E(Coeffs_LG_pl,LG_fields_at_r,LG_azimuthal_part)
     
     return E
 
-def reconstruct_LG_E(Coeffs_LG_pl,LG_radial_part,LG_azimuthal_part):
+def reconstruct_LG_E(Coeffs_LG_pl,LG_fields_at_r,LG_azimuthal_part):
     # Since the LG^{pl} field is the product of a radial part and an azimuthal part, the sum over the modes
     # is computed in two steps: first the sum over p for each r,l, then the sum over l for each r,theta
-    sum_over_p = np.einsum("pl,plr->rl",Coeffs_LG_pl,LG_radial_part,optimize=True)     # shape (nr,2*Max_LG_index_l+1)
-    E          = np.dot(sum_over_p,LG_azimuthal_part)                                  # shape (nr,ntheta)
+    number_of_abs_l = LG_fields_at_r.shape[1]
+    sum_over_p      = np.hstack([
+                        np.einsum("pl,plr->rl",Coeffs_LG_pl[:,:number_of_abs_l],LG_fields_at_r        ,optimize=True),
+                        np.einsum("pl,plr->rl",Coeffs_LG_pl[:,number_of_abs_l:],LG_fields_at_r[:,1:,:],optimize=True)])     # shape (nr,2*Max_LG_index_l+1)
+    E               = np.dot(sum_over_p,LG_azimuthal_part)                                                                  # shape (nr,ntheta)
     
     return E
