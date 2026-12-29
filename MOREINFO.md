@@ -117,6 +117,13 @@ in `dict_image_preprocessing["fluence_exp_images_cartesian"]`
 (and `dict_image_preprocessing["fluence_exp_images_circular"]` 
 if `dict_image_preprocessing["geometry"]="cylindrical"`).
 
+At the end of the preprocessing, the dictionaries are saved in `outputs/dict_image_preprocessing.npy` and `outputs/dict_mesh.npy`.
+These files can be read to perform other field reconstructions with different parameters without repeating the preprocessing,
+or to repeat the preprocessing with different parameters, since they also contain the input images.
+To reduce the file size, the filtered images `dict_image_preprocessing["filtered_images_no_background_noise"]`
+are not saved, and neither is `dict_image_preprocessing["measured_region_cartesian"]` in cylindrical geometry.
+Both are present in the dictionary returned by the preprocessing.
+
 The user can specify a radius around the image center, called `dict_image_preprocessing["r_max_coordinate_change"]` (in meters, default `np.inf`),
 beyond which the fluence is set to zero after the transfer to the grid 
 for the reconstruction. During the field reconstruction, the reconstructed field is also set to zero beyond this radius.

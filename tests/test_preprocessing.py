@@ -72,3 +72,26 @@ def test_lineouts_and_plots_with_even_and_odd_number_of_pixels(geometry,number_o
     subplots_reconstructed_fluence(dict_image_preprocessing,dict_mesh,dict_GSA,max_radius_for_plot,
                                    relative_vmin=0,relative_vmax=0.7)
     plt.close("all")
+
+# the saved files must allow to perform another reconstruction, or to repeat the preprocessing with different parameters
+@pytest.mark.parametrize("geometry",["cylindrical","cartesian"])
+def test_saved_files_can_be_used_again(geometry,tmp_path,monkeypatch):
+    (tmp_path/"first_run" ).mkdir()
+    (tmp_path/"second_run").mkdir()
+    monkeypatch.chdir(tmp_path/"first_run")
+    dict_image_preprocessing,dict_mesh,dict_GSA = create_inputs(geometry,200,200)
+    dict_image_preprocessing,dict_mesh          = process_input_fluence_images(dict_image_preprocessing,dict_mesh)
+    saved_dict_image_preprocessing              = np.load("outputs/dict_image_preprocessing.npy",allow_pickle=True).item()
+    saved_dict_mesh                             = np.load("outputs/dict_mesh.npy"               ,allow_pickle=True).item()
+
+    # same reconstruction with the dictionaries in memory and with the saved ones
+    dict_GSA_from_saved_files                   = create_inputs(geometry,200,200)[2]
+    dict_GSA                                    = field_reconstruction_GSA(dict_image_preprocessing      ,dict_mesh      ,dict_GSA                 )
+    dict_GSA_from_saved_files                   = field_reconstruction_GSA(saved_dict_image_preprocessing,saved_dict_mesh,dict_GSA_from_saved_files)
+    np.testing.assert_array_equal(dict_GSA_from_saved_files["error_fit"],dict_GSA["error_fit"])
+
+    # new preprocessing with a smaller maximum radius
+    monkeypatch.chdir(tmp_path/"second_run")
+    saved_dict_image_preprocessing["r_max_coordinate_change"] = 30e-6
+    new_dict_image_preprocessing,new_dict_mesh  = process_input_fluence_images(saved_dict_image_preprocessing,saved_dict_mesh)
+    assert new_dict_image_preprocessing["r_max_effective"] == pytest.approx(30e-6)

@@ -77,7 +77,13 @@ def process_input_fluence_images(dict_image_preprocessing,dict_mesh):
     dict_image_preprocessing["time_image_preprocessing"] = time_image_preprocessing
     
     # Save dictionaries after the preprocessing
-    np.save ("outputs/dict_image_preprocessing.npy", dict_image_preprocessing )
+    # The filtered images are not saved because they can be computed again from the input images, which are saved.
+    # In cylindrical geometry the measured region in the cartesian grid is not used by the reconstruction
+    arrays_not_saved                        = ["filtered_images_no_background_noise"]
+    if dict_image_preprocessing["geometry"]=="cylindrical":
+        arrays_not_saved.append("measured_region_cartesian")
+    dict_image_preprocessing_to_save        = {key: dict_image_preprocessing[key] for key in dict_image_preprocessing.keys() if key not in arrays_not_saved}
+    np.save ("outputs/dict_image_preprocessing.npy", dict_image_preprocessing_to_save )
     np.save ("outputs/dict_mesh.npy"               , dict_mesh                )
         
     return dict_image_preprocessing, dict_mesh
@@ -343,6 +349,11 @@ def transfer_fluence_images_to_cylindrical_grid(dict_image_preprocessing,dict_me
     # Image dimensions
     number_of_planes,width,height = fluence_exp_images_cartesian.shape
     
+    # Ensure that the cylindrical grid can contain the images
+    if (width>2*nr_converted_image+width%2) or (height>2*nr_converted_image+height%2):
+        print("Error: choose a larger size for the converted image")
+        sys.exit()
+
     # Generate the theta values
     theta_mesh = (2 * np.pi / ntheta) * np.linspace(0, ntheta - 1., num=ntheta)
     # Define an array for the r_mesh, keeping the same resolution of the initial image along r (i.e. the length_per_pixel)
@@ -407,10 +418,8 @@ def transfer_fluence_images_to_cylindrical_grid(dict_image_preprocessing,dict_me
     fluence_exp_images_circular[fluence_exp_images_circular < 0.] = 0.
     
     # save a the experimental images also in a centered cartesian grid, to check the accuracy of the coordinate change
-    # the number of points of this grid along y (z) must be even or odd as the one of the input images
-    ny_cartesian_grid = 2*np.size(r_mesh)+width %2
-    nz_cartesian_grid = 2*np.size(r_mesh)+height%2
-    dict_image_preprocessing,dict_mesh = transfer_fluence_images_to_cartesian_grid(dict_image_preprocessing,dict_mesh,ny=ny_cartesian_grid,nz=nz_cartesian_grid)
+    # this grid has the same number of points of the input images, a larger one would only contain additional zeros
+    dict_image_preprocessing,dict_mesh = transfer_fluence_images_to_cartesian_grid(dict_image_preprocessing,dict_mesh,ny=width,nz=height)
     
     # Save the new variables
     dict_image_preprocessing["fluence_exp_images_circular"] = fluence_exp_images_circular 
