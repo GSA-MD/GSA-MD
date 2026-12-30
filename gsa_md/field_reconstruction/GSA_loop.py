@@ -18,7 +18,7 @@ def GSA(dict_image_preprocessing,dict_mesh,dict_GSA):
     number_of_planes                 = np.size(plane_x_coordinates)
     
     ##### Extract the experimentally measured field amplitude that the GSA-LG-MD will try to reconstruct/fit
-    field_amplitude_exp              = dict_GSA["field_amplitude_exp "]
+    field_amplitude_exp              = dict_GSA["field_amplitude_exp"]
     ref_plane_index                  = dict_image_preprocessing["index_reference_plane"]
     E_field_ref_plane                = field_amplitude_exp[ref_plane_index,:,:]
     measured_ref_plane               = dict_image_preprocessing["inside_r_max_and_measured"][ref_plane_index] | ~dict_image_preprocessing["inside_r_max"]

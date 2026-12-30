@@ -23,7 +23,7 @@ def GSA_MD(dict_image_preprocessing,dict_mesh,dict_GSA):
     dict_GSA["dict_mode_basis"]      = store_mode_basis_fields(dict_GSA["lambda_0"],dict_image_preprocessing,dict_mesh,dict_GSA["dict_mode_basis"])
 
     ##### Extract the experimentally measured field amplitude that the GSA-LG-MD will try to reconstruct/fit
-    field_amplitude_exp              = dict_GSA["field_amplitude_exp "]
+    field_amplitude_exp              = dict_GSA["field_amplitude_exp"]
 
     ##### Find the part of the grid containing the measured points at each plane
     grid_region_at_planes            = [find_grid_region(measured_points) for measured_points in dict_image_preprocessing["inside_r_max_and_measured"]]

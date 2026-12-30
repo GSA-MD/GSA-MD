@@ -73,7 +73,7 @@ def compute_error_and_dump_output(iter,dict_image_preprocessing,dict_mesh,dict_G
         if "amplitude_ref_plane" in dict_GSA.keys():
             amplitude_ref_plane = dict_GSA["amplitude_ref_plane"]
         else:
-            amplitude_ref_plane = dict_GSA["field_amplitude_exp "][ref_plane_index,:,:]
+            amplitude_ref_plane = dict_GSA["field_amplitude_exp"][ref_plane_index,:,:]
         if dict_image_preprocessing.get("allow_partially_measured_planes",False):
             np.save("outputs/Amplitude_ref_plane_iteration_"+str(iter).zfill(5)+".npy" ,amplitude_ref_plane)
         E_field_ref_plane      = amplitude_ref_plane * np.exp(1j*phase_ref_plane)
@@ -264,7 +264,7 @@ def cartesian_geometry_save_reconstructed_fluence_and_lineouts_axis_y_and_z(dict
         if "amplitude_ref_plane" in dict_GSA.keys():
             amplitude_ref_plane      = dict_GSA["amplitude_ref_plane"]
         else:
-            amplitude_ref_plane      = dict_GSA["field_amplitude_exp "][ref_plane_index,:,:]
+            amplitude_ref_plane      = dict_GSA["field_amplitude_exp"][ref_plane_index,:,:]
         E_field_ref_plane            = amplitude_ref_plane * np.exp(1j*phase_ref_plane)
     
     fluence_exp_cartesian            = dict_image_preprocessing["fluence_exp_images_cartesian"]

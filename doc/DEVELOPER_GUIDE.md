@@ -116,7 +116,7 @@ The next tables show which part of the code writes each quantity and which parts
 | `propagator` (only `GSA`) | user or default → loop, output |
 | `waist_gaussian_beam_phase` (only `GSA`) | user → loop |
 | `dict_mode_basis` (only `GSA_MD`) | user, modes, loop → modes, loop, output |
-| `"field_amplitude_exp "` (the key ends with a space) | loop → loop, output (`GSA`) |
+| `field_amplitude_exp` | loop → loop, output (`GSA`) |
 | `initial_gaussian_beam_phase` | loop → loop |
 | `phase_ref_plane`, `amplitude_ref_plane` (only `GSA`) | loop → output |
 | `spatial_frequencies_y`, `spatial_frequencies_z`, `propagating_frequencies`, `propagator_phase_ov_distance` (only `GSA`) | loop → loop, output |

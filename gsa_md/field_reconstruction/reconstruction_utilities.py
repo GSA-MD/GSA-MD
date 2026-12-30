@@ -63,7 +63,7 @@ def compute_experimental_field_amplitudes(dict_image_preprocessing,dict_GSA):
     else:
         field_amplitude_exp           = np.sqrt(dict_image_preprocessing["fluence_exp_images_cartesian"])
     
-    dict_GSA["field_amplitude_exp "]  = field_amplitude_exp 
+    dict_GSA["field_amplitude_exp"]   = field_amplitude_exp
     
     return dict_GSA
 
