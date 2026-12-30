@@ -7,7 +7,7 @@
 import numpy as np
 import scipy.special as sp
 import matplotlib.pyplot as plt
-import os, sys
+import sys
 from .mode_basis_utilities import whole_grid, normalize_coefficients
 
 def HG_m_field_x(lambda_0,m,transverse_mesh,dict_mesh,dict_mode_basis,check_total_power_integral=True):

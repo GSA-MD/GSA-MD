@@ -56,7 +56,7 @@ def prepare_input_fluence_images(dict_image_preprocessing,dict_mesh):
 
     ### This function performs the preprocessing operations that do not depend on the centers of the images.
     ### If the centers are not provided by the user, they are found here from the maximum of each image.
-    ### If not already present, the following data are added to the dictionaries provided as input:
+    ### The following data are added to the dictionaries provided as input:
     ### - default values of the missing inputs
     ### - filtered_images_no_background_noise
     ### - y0_at_planes, z0_at_planes (centers of the images)
@@ -66,7 +66,7 @@ def prepare_input_fluence_images(dict_image_preprocessing,dict_mesh):
     ##### Check coherence of inputs and add the missing entries in the input dictionaries
     dict_image_preprocessing, dict_mesh = check_preprocessing_and_mesh_inputs(dict_image_preprocessing,dict_mesh)
 
-    ##### Preliminary image preprocessing: filering and background removal
+    ##### Preliminary image preprocessing: filtering and background removal
     dict_image_preprocessing            = filter_and_remove_background_from_input_images(dict_image_preprocessing)
 
     ##### Find image centers if not provided by user and store them
@@ -308,8 +308,13 @@ def compute_spline_coefficients_of_images(dict_image_preprocessing):
     ### The interpolation of an image with splines needs coefficients that depend on all its pixels,
     ### but not on the points where the image is interpolated. Therefore they are computed only once.
 
-    images                      = dict_image_preprocessing["filtered_images_no_background_noise"]
-    spline_coefficients         = [spline_filter(np.pad(image,number_of_pixels_added_at_edges,mode="edge"),order=spline_order,mode="nearest") for image in images]
+    images                    = dict_image_preprocessing["filtered_images_no_background_noise"]
+    spline_coefficients       = []
+
+    for image in images:
+        image_with_added_edges = np.pad(image,number_of_pixels_added_at_edges,mode="edge")
+        spline_coefficients.append(spline_filter(image_with_added_edges,order=spline_order,mode="nearest"))
+
     dict_image_preprocessing["spline_coefficients_of_images"] = np.array(spline_coefficients)
 
     return dict_image_preprocessing
@@ -319,8 +324,10 @@ def interpolate_image(spline_coefficients,y_pixel,z_pixel):
     ### Interpolate an image at the coordinates y_pixel, z_pixel (arrays with the same shape, in units of pixels),
     ### using the coefficients computed by compute_spline_coefficients_of_images
 
-    coordinates                 = np.array([y_pixel.flatten(), z_pixel.flatten()])+number_of_pixels_added_at_edges
-    return map_coordinates(spline_coefficients, coordinates, order=spline_order, mode="nearest", prefilter=False).reshape(y_pixel.shape)
+    coordinates        = np.array([y_pixel.flatten(), z_pixel.flatten()])+number_of_pixels_added_at_edges
+    interpolated_image = map_coordinates(spline_coefficients,coordinates,order=spline_order,mode="nearest",prefilter=False)
+
+    return interpolated_image.reshape(y_pixel.shape)
 
 def compute_effective_r_max(dict_image_preprocessing):
 

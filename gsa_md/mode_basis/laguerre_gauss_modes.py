@@ -7,7 +7,7 @@
 import numpy as np
 import scipy.special as sp
 import matplotlib.pyplot as plt
-import os, sys
+import sys
 from .mode_basis_utilities import whole_grid, normalize_coefficients
 
 plt.ion()
