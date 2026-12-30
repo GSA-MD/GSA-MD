@@ -466,6 +466,16 @@ This is true only if the modes are the same with all the grids. For this reason,
 
 The projection of the initial field does not use this relation, but the initial amplitude is zero where there are no measured points.
 
+**Division by the norm of the modes.** If the grid does not contain all the energy of the modes, the projection of a field $`A`$ could be divided by the norm of the mode on the grid:
+
+```math
+C_j = \frac{\sum A\,M_j^*\,dS}{\sum |M_j|^2\,dS}
+```
+
+This is not sufficient, because on such a grid the modes are also not orthogonal to each other.
+For example, $`\sum M_iM_j^*\,dS`$ is not zero for LG modes with the same $`l`$ and different $`p`$, thus the coefficients of these modes would be mixed.
+In the loop this correction is not necessary, because the projection of $`E`$ is not computed.
+
 **Energy check.** When the modes are stored, the code stops if less than 95% of the energy of a mode is inside the grid at one of the planes.
 The energy of a mode outside the measured region is not constrained by the images.
 
