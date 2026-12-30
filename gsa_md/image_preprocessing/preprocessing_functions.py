@@ -120,6 +120,12 @@ def check_preprocessing_and_mesh_inputs(dict_image_preprocessing,dict_mesh):
     if "allow_partially_measured_planes" not in dict_image_preprocessing.keys():
         dict_image_preprocessing["allow_partially_measured_planes"] = False
 
+    # centers of the images [m], if they are empty the maximum of each image is used
+    if "y0_at_planes" not in dict_image_preprocessing.keys():
+        dict_image_preprocessing["y0_at_planes"] = []
+    if "z0_at_planes" not in dict_image_preprocessing.keys():
+        dict_image_preprocessing["z0_at_planes"] = []
+
     # size of the 2D median filter applied to the input images [pixels], if it is 0 no filter is applied
     if "median_filter_size" not in dict_image_preprocessing.keys():
         dict_image_preprocessing["median_filter_size"] = 0
@@ -214,12 +220,19 @@ def find_image_centers(dict_image_preprocessing,dict_mesh):
     length_per_pixel                          = dict_image_preprocessing["length_per_pixel"                         ]
     plane_x_coordinates                 = dict_mesh               ["plane_x_coordinates"]
     
-    # find the center of the laser fluence
-    find_y0_and_z0 = True
-    if (type(y0_at_planes)!=list) and (type(z0_at_planes)!=list):
-        find_y0_and_z0 = False
+    # the centers are provided by the user if y0_at_planes and z0_at_planes (lists or arrays) are not empty
+    find_y0_and_z0                      = (len(y0_at_planes)==0) and (len(z0_at_planes)==0)
+    number_of_planes                    = np.size(plane_x_coordinates)
 
-    if find_y0_and_z0==True:
+    if (not find_y0_and_z0) and ((len(y0_at_planes)!=number_of_planes) or (len(z0_at_planes)!=number_of_planes)):
+        print("Error: y0_at_planes and z0_at_planes must both have a number of elements equal to the number of input fluence images,")
+        print("       or both be empty to use the maximum of each image as center")
+        sys.exit()
+
+    # find the center of the laser fluence
+    if find_y0_and_z0:
+        y0_at_planes = []
+        z0_at_planes = []
         for i_plane in range(np.size(filtered_images_no_background_noise[:,0,0])):
             maximum_indices = np.unravel_index(np.argmax(filtered_images_no_background_noise[i_plane,:,:]), filtered_images_no_background_noise[i_plane,:,:].shape)
             y0 = maximum_indices[0]*length_per_pixel

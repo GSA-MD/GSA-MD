@@ -74,6 +74,28 @@ def test_lineouts_and_plots_with_even_and_odd_number_of_pixels(geometry,number_o
                                    relative_vmin=0,relative_vmax=0.7)
     plt.close("all")
 
+# the centers can be given as lists or arrays, and must be used without changes
+@pytest.mark.parametrize("type_of_centers",[list,np.array])
+def test_centers_provided_by_user(type_of_centers,tmp_path,monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    dict_image_preprocessing,dict_mesh,_     = create_inputs("cylindrical",200,200)
+    y0_at_planes                             = [49e-6,50e-6]
+    z0_at_planes                             = [51e-6,48e-6]
+    dict_image_preprocessing["y0_at_planes"] = type_of_centers(y0_at_planes)
+    dict_image_preprocessing["z0_at_planes"] = type_of_centers(z0_at_planes)
+    dict_image_preprocessing,_               = process_input_fluence_images(dict_image_preprocessing,dict_mesh)
+    np.testing.assert_array_equal(dict_image_preprocessing["y0_at_planes"],y0_at_planes)
+    np.testing.assert_array_equal(dict_image_preprocessing["z0_at_planes"],z0_at_planes)
+
+# without centers provided by the user, the maximum of each image is used
+def test_centers_from_maximum_of_images(tmp_path,monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    dict_image_preprocessing,dict_mesh,_     = create_inputs("cylindrical",201,201)
+    del dict_image_preprocessing["y0_at_planes"],dict_image_preprocessing["z0_at_planes"]
+    dict_image_preprocessing,_               = process_input_fluence_images(dict_image_preprocessing,dict_mesh)
+    np.testing.assert_allclose(dict_image_preprocessing["y0_at_planes"],[50e-6,50e-6])
+    np.testing.assert_allclose(dict_image_preprocessing["z0_at_planes"],[50e-6,50e-6])
+
 # the saved files must allow to perform another reconstruction, or to repeat the preprocessing with different parameters
 @pytest.mark.parametrize("geometry",["cylindrical","cartesian"])
 def test_saved_files_can_be_used_again(geometry,tmp_path,monkeypatch):

@@ -92,7 +92,7 @@ or to cartesian grid (if `dict_image_preprocessing["geometry"]="cartesian"`).
 
 At each plane, a grid is defined for the fluence images. In these grids the images 
 will be centered, i.e. their center will be at `y=0`,`z=0` (`r=0`) on each plane. 
-The user can provide a center for each image, in the form of arrays with shape `nx` called `dict_image_preprocessing["y0_at_planes"]`
+The user can provide a center for each image, in the form of lists or arrays with one element for each plane, called `dict_image_preprocessing["y0_at_planes"]`
 and `dict_image_preprocessing["z0_at_planes"]`. If the user does not provide them,
 they will be set by default as the coordinates of the maximum of each image.
 This feature allows the user also to perform an optimization on the image center coordinates
