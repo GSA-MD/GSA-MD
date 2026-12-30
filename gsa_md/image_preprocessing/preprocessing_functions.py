@@ -402,9 +402,6 @@ def transfer_fluence_images_to_cylindrical_grid(dict_image_preprocessing,dict_me
         mask_radius = r_meshgrid > r_max_effective
         image_array_circular[mask_radius | ~measured_region_circular[i_plane,:,:]] = 0.
         fluence_exp_images_circular[i_plane,:,:] = image_array_circular
-        
-        # try to make the transition smoother at theta=0=2pi
-        fluence_exp_images_circular[i_plane,:,-1] = 0.5*(fluence_exp_images_circular[i_plane,:,0]+fluence_exp_images_circular[i_plane,:,-2])
 
     ### The total energy of the cartesian images must be the same of the total energy of the circular images,
     ### for each plane
