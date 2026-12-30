@@ -21,6 +21,12 @@ from .laguerre_gauss_modes  import (
     reconstruct_LG_E
 )
     
+from .mode_basis_utilities  import (
+    whole_grid,
+    find_grid_region,
+    normalize_coefficients
+)
+
 from .mode_basis_operations import (
     check_mode_basis_inputs,
     store_mode_basis_fields, 
@@ -51,6 +57,9 @@ __all__ = [
     'reconstruct_LG_E',
     
     # General mode basis operations
+    'whole_grid',
+    'find_grid_region',
+    'normalize_coefficients',
     'check_mode_basis_inputs',
     'store_mode_basis_fields',
     'project_field_on_mode_basis',

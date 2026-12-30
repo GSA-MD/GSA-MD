@@ -8,6 +8,7 @@ import numpy as np
 import scipy.special as sp
 import matplotlib.pyplot as plt
 import os, sys
+from .mode_basis_utilities import whole_grid, normalize_coefficients
 
 def HG_m_field_x(lambda_0,m,transverse_mesh,dict_mesh,dict_mode_basis,check_total_power_integral=True):
     
@@ -82,8 +83,8 @@ def HG_m_field_x(lambda_0,m,transverse_mesh,dict_mesh,dict_mode_basis,check_tota
                 print("If it is lower than 1, try to choose a larger mesh or a smaller waist")
                 sys.exit()
         
-        # normalize to have the total power equal to 1
-        HG_field_at_x[i_plane, :] = field/np.sqrt(integral_at_plane)
+        # Store the field at this plane
+        HG_field_at_x[i_plane, :] = field
         
     return HG_field_at_x
  
@@ -148,14 +149,15 @@ def plot_real_part_HG_mode(i_plane,m,n,dict_mesh,dict_mode_basis):
     plt.tight_layout()
     plt.show()
  
-def project_field_on_HG_modes(field,i_plane,dict_image_preprocessing,dict_mesh,dict_mode_basis):
+def project_field_on_HG_modes(field,i_plane,dict_image_preprocessing,dict_mesh,dict_mode_basis,grid_region=whole_grid,normalize=True):
     
     # This function computes C_mn as the integral C_mn = < field(x,y), HG^mn(i_plane,y,z) > at one plane
-    # where field is a complex field defined on x,y,z, on a transverse_mesh with resolution dy,dz
-    
-    energy_reference_plane = dict_image_preprocessing["energy_reference_plane"]
-    HG_m_fields_at_x       = dict_mode_basis         ["HG_m_fields_at_x"      ][:,i_plane,:]
-    HG_n_fields_at_x       = dict_mode_basis         ["HG_n_fields_at_x"      ][:,i_plane,:]
+    # where field is a complex field defined on x,y,z, on a transverse_mesh with resolution dy,dz.
+    # The field is given only in the points of grid_region. If normalize = True, the coefficients are normalized to the energy at the reference plane
+
+    region_y, region_z     = grid_region
+    HG_m_fields_at_x       = dict_mode_basis         ["HG_m_fields_at_x"      ][:,i_plane,region_y]
+    HG_n_fields_at_x       = dict_mode_basis         ["HG_n_fields_at_x"      ][:,i_plane,region_z]
     y_mesh                 = dict_mesh               ["y_mesh"                ]
     z_mesh                 = dict_mesh               ["z_mesh"                ]
     
@@ -164,30 +166,30 @@ def project_field_on_HG_modes(field,i_plane,dict_image_preprocessing,dict_mesh,d
     
     if dict_mode_basis.get("use_numba",False):
         from .mode_basis_numba import compute_HG_coefficients_numba
-        Coeffs_HG_mn       = compute_HG_coefficients_numba(energy_reference_plane,field,HG_m_fields_at_x,HG_n_fields_at_x,dy,dz)
+        Coeffs_HG_mn       = compute_HG_coefficients_numba(field,HG_m_fields_at_x,HG_n_fields_at_x,dy,dz)
     else:
-        Coeffs_HG_mn       = compute_HG_coefficients(energy_reference_plane,field,HG_m_fields_at_x,HG_n_fields_at_x,dy,dz)
+        Coeffs_HG_mn       = compute_HG_coefficients(field,HG_m_fields_at_x,HG_n_fields_at_x,dy,dz)
+
+    if normalize:
+        Coeffs_HG_mn       = normalize_coefficients(Coeffs_HG_mn,dict_image_preprocessing["energy_reference_plane"])
     
     return Coeffs_HG_mn
 
-def compute_HG_coefficients(energy_reference_plane,field,HG_m_fields_at_x,HG_n_fields_at_x,dy,dz):
+def compute_HG_coefficients(field,HG_m_fields_at_x,HG_n_fields_at_x,dy,dz):
     # Since HG^{mn}(y,z) = HG^m(y)*HG^n(z), the integral over y,z is computed with two matrix products:
     # first the integral over z for each n, then the integral over y for each m
     field_integrated_along_z = np.dot(field,np.conjugate(HG_n_fields_at_x).T) * dz                       # shape (ny,Max_HG_index_n+1)
     Coeffs_HG_mn             = np.dot(np.conjugate(HG_m_fields_at_x),field_integrated_along_z) * dy      # shape (Max_HG_index_m+1,Max_HG_index_n+1)
     
-    # Normalize the coefficients
-    mode_energy_sum          = np.sum(np.square(np.abs(Coeffs_HG_mn)))
-    Coeffs_HG_mn             = Coeffs_HG_mn * np.sqrt(energy_reference_plane/mode_energy_sum)
-    
     return Coeffs_HG_mn
 
-def HG_reconstruct_field_at_plane(Coeffs_HG_mn,i_plane,dict_mode_basis):
+def HG_reconstruct_field_at_plane(Coeffs_HG_mn,i_plane,dict_mode_basis,grid_region=whole_grid):
     
-    # This function computes E(i_plane,y,z) = sum_{mn} [ C_mn * HG^{mn}(i_plane,y,z) ]
-    
-    HG_m_fields_at_x       = dict_mode_basis["HG_m_fields_at_x"][:,i_plane,:]
-    HG_n_fields_at_x       = dict_mode_basis["HG_n_fields_at_x"][:,i_plane,:]
+    # This function computes E(i_plane,y,z) = sum_{mn} [ C_mn * HG^{mn}(i_plane,y,z) ] in the points of grid_region
+
+    region_y, region_z     = grid_region
+    HG_m_fields_at_x       = dict_mode_basis["HG_m_fields_at_x"][:,i_plane,region_y]
+    HG_n_fields_at_x       = dict_mode_basis["HG_n_fields_at_x"][:,i_plane,region_z]
     
     if dict_mode_basis.get("use_numba",False):
         from .mode_basis_numba import reconstruct_HG_E_numba

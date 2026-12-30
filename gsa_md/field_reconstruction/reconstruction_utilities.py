@@ -5,6 +5,7 @@
 import numpy as np
 import os,sys
 from scipy import signal
+from ..mode_basis import whole_grid
 #from numba import njit
 
 
@@ -134,27 +135,35 @@ def gaussian_phase(dict_image_preprocessing,dict_mesh,dict_GSA):
     
     return dict_GSA  
     
-def correct_field_amplitude(E_reconstructed_this_plane,field_amplitude_exp_this_plane,dict_image_preprocessing,i_plane=None):
-    
-    # Correct the reconstructed field depending on how far its amplitude is from the experimental one
-    # This step significantly accelerates the convergence
+def compute_delta(E_reconstructed_this_plane,field_amplitude_exp_this_plane,dict_image_preprocessing,i_plane=None,grid_region=whole_grid):
+
+    # Compute delta, which quantifies how far the amplitude of the reconstructed field is from the experimental one.
+    # The field with corrected amplitude is E_reconstructed*exp(delta). This correction significantly accelerates the convergence
     # See Y. Wu et al, Optics Express 29, 2, 1412-1427 (2021) https://doi.org/10.1364/OE.413723
     
     # To compute errors, a boolean mask called inside_r_max will be used, 
     # which is False where the distance from origin is larger than r_max 
     # If the plane index i_plane is provided, the mask inside_r_max_and_measured of that plane is used instead,
     # which is False also where the image was not measured (see allow_partially_measured_planes):
-    # no amplitude correction is applied in those points
+    # no amplitude correction is applied in those points.
+    # The two fields are given only in the points of grid_region (by default the whole grid)
     if (i_plane is None) or ("inside_r_max_and_measured" not in dict_image_preprocessing.keys()):
-        mask_amplitude_correction                    = dict_image_preprocessing["inside_r_max"]
+        mask_amplitude_correction                    = dict_image_preprocessing["inside_r_max"][grid_region]
     else:
-        mask_amplitude_correction                    = dict_image_preprocessing["inside_r_max_and_measured"][i_plane]
+        mask_amplitude_correction                    = dict_image_preprocessing["inside_r_max_and_measured"][i_plane][grid_region]
     delta                                            = np.square(field_amplitude_exp_this_plane) - np.square(np.abs(E_reconstructed_this_plane))
     # delta                                            = np.zeros_like(field_amplitude_exp_this_plane)
     # delta                                            = compute_delta_numba(delta,field_amplitude_exp_this_plane,E_reconstructed_this_plane)
     delta                                           /= np.amax(field_amplitude_exp_this_plane)**2  
     delta[~mask_amplitude_correction]                = 0.  # how should we treat these points out of rmax?    #-np.inf # this will give np.exp(delta)=0 in these points
-    
+
+    return delta
+
+def correct_field_amplitude(E_reconstructed_this_plane,field_amplitude_exp_this_plane,dict_image_preprocessing,i_plane=None):
+
+    # Correct the reconstructed field depending on how far its amplitude is from the experimental one
+    delta                                            = compute_delta(E_reconstructed_this_plane,field_amplitude_exp_this_plane,dict_image_preprocessing,i_plane)
+
     # this step is different from the corresponding one in I. Moulanier's paper on JOSAB (that was done to improve convergence too)
     # it is done on the reconstructed field 
     # and not on the amplitude of the experimental field multiplied by the phase of the reconstructed field

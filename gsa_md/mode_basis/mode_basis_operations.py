@@ -7,6 +7,7 @@
 
 from .hermite_gauss_modes  import *
 from .laguerre_gauss_modes import *
+from .mode_basis_utilities import *
 import os,sys
 
 def check_mode_basis_inputs(dict_image_preprocessing,lambda_0,dict_mode_basis):
@@ -85,24 +86,26 @@ def store_mode_basis_fields(lambda_0,dict_image_preprocessing,dict_mesh,dict_mod
     
     return dict_mode_basis
     
-def project_field_on_mode_basis(field,i_plane,dict_image_preprocessing,dict_mesh,dict_mode_basis):
-    
+# In these functions the field is defined only in the points of grid_region (by default the whole grid)
+
+def project_field_on_mode_basis(field,i_plane,dict_image_preprocessing,dict_mesh,dict_mode_basis,grid_region=whole_grid,normalize=True):
+
     if (dict_image_preprocessing["geometry"]=="cylindrical"):
         # C_pl = <field(r,theta), LG^{pl}(i_plane,r,theta)>
-        Coeffs_LG_pl = project_field_on_LG_modes(field,i_plane,dict_image_preprocessing,dict_mesh,dict_mode_basis)
+        Coeffs_LG_pl = project_field_on_LG_modes(field,i_plane,dict_image_preprocessing,dict_mesh,dict_mode_basis,grid_region,normalize)
         return Coeffs_LG_pl
     else:
         # C_mn = <field(y,z), HG^{mn}(i_plane,y,z)>
-        Coeffs_HG_mn = project_field_on_HG_modes(field,i_plane,dict_image_preprocessing,dict_mesh,dict_mode_basis)
+        Coeffs_HG_mn = project_field_on_HG_modes(field,i_plane,dict_image_preprocessing,dict_mesh,dict_mode_basis,grid_region,normalize)
         return Coeffs_HG_mn
 
-def reconstruct_field_at_plane(Coeffs_MD,i_plane,dict_image_preprocessing,dict_mesh,dict_mode_basis):
+def reconstruct_field_at_plane(Coeffs_MD,i_plane,dict_image_preprocessing,dict_mesh,dict_mode_basis,grid_region=whole_grid):
     
     if (dict_image_preprocessing["geometry"]=="cylindrical"):
         # E(r,theta) = sum_{pl} [ C_pl * LG^{pl}(i_plane,r,theta) ]
-        E = LG_reconstruct_field_at_plane(Coeffs_MD,i_plane,dict_mode_basis)
+        E = LG_reconstruct_field_at_plane(Coeffs_MD,i_plane,dict_mode_basis,grid_region)
         return E
     else:
         # E(y,z)     = sum_{mn} [ C_mn * HG^{mn}(i_plane,y,z   ) ]
-        E = HG_reconstruct_field_at_plane(Coeffs_MD,i_plane,dict_mode_basis)
+        E = HG_reconstruct_field_at_plane(Coeffs_MD,i_plane,dict_mode_basis,grid_region)
         return E

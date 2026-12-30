@@ -6,7 +6,7 @@
 
 import numpy as np
 from ..mode_basis import *
-from .reconstruction_utilities   import correct_field_amplitude
+from .reconstruction_utilities   import compute_delta
 from .reconstruction_diagnostics import *
 
 def GSA_MD(dict_image_preprocessing,dict_mesh,dict_GSA):
@@ -24,6 +24,9 @@ def GSA_MD(dict_image_preprocessing,dict_mesh,dict_GSA):
 
     ##### Extract the experimentally measured field amplitude that the GSA-LG-MD will try to reconstruct/fit
     field_amplitude_exp              = dict_GSA["field_amplitude_exp "]
+
+    ##### Find the part of the grid containing the measured points at each plane
+    grid_region_at_planes            = [find_grid_region(measured_points) for measured_points in dict_image_preprocessing["inside_r_max_and_measured"]]
 
     #### Start the GSA-MD loop
     print("# GSA-MD loop started\n")
@@ -49,31 +52,47 @@ def GSA_MD(dict_image_preprocessing,dict_mesh,dict_GSA):
 
             else:
 
+                # Part of the grid containing the measured points at this plane
+                grid_region           = grid_region_at_planes[i_plane]
+
                 # Reconstruct the field using the previous estimate of the MD coefficients
                 E_reconstructed       = reconstruct_field_at_plane(
                                                                    Coeffs_MD,
                                                                    i_plane,
                                                                    dict_image_preprocessing,
                                                                    dict_mesh,
-                                                                   dict_GSA["dict_mode_basis"]
+                                                                   dict_GSA["dict_mode_basis"],
+                                                                   grid_region
                                                                    )
-                E_corrected           = correct_field_amplitude(E_reconstructed[:,:],field_amplitude_exp[i_plane, :, :],dict_image_preprocessing,i_plane)
+                # Compute the amplitude correction. The corrected field is E_corrected = E_reconstructed * exp(delta),
+                # with delta = 0 where there are no measured points
+                delta                 = compute_delta(
+                                                      E_reconstructed,
+                                                      field_amplitude_exp[i_plane][grid_region],
+                                                      dict_image_preprocessing,
+                                                      i_plane,
+                                                      grid_region
+                                                      )
 
-
-                # Compute the MD Coefficients at this plane as the scalar product between the 
-                # E_corrected and each of the modes in the dict_mode_basis
-                Coeffs_MD_this_plane  = project_field_on_mode_basis(
-                                                                    E_corrected[:,:], 
-                                                                    i_plane,
-                                                                    dict_image_preprocessing,
-                                                                    dict_mesh,
-                                                                    dict_GSA["dict_mode_basis"]
-                                                                    )
+                # Compute the MD Coefficients at this plane as the scalar product between
+                # E_corrected = E_reconstructed + E_reconstructed*(exp(delta)-1) and each of the modes in the dict_mode_basis:
+                # - the scalar products with E_reconstructed are the previous Coeffs_MD, because the modes are orthonormal
+                # - the scalar products with E_reconstructed*(exp(delta)-1) only need the grid_region, because delta = 0 elsewhere
+                Coeffs_MD_this_plane  = Coeffs_MD + project_field_on_mode_basis(
+                                                                                E_reconstructed*(np.exp(delta)-1.),
+                                                                                i_plane,
+                                                                                dict_image_preprocessing,
+                                                                                dict_mesh,
+                                                                                dict_GSA["dict_mode_basis"],
+                                                                                grid_region,
+                                                                                normalize=False
+                                                                                )
+                Coeffs_MD_this_plane  = normalize_coefficients(Coeffs_MD_this_plane,energy_reference_plane)
 
                 # new Coeffs_MD = Linear combination of the coefficients at this plane and their previous estimate
                 Coeffs_MD             = 0.5 * ( Coeffs_MD + Coeffs_MD_this_plane )
                 # Normalize and update the Coeffs_MD
-                Coeffs_MD             = Coeffs_MD * np.sqrt(energy_reference_plane) / np.sqrt(np.sum(np.absolute(Coeffs_MD)**2))
+                Coeffs_MD             = normalize_coefficients(Coeffs_MD,energy_reference_plane)
                 dict_GSA              = save_Coeffs_MD(Coeffs_MD,dict_image_preprocessing,dict_GSA)
 
             ####  Diagnostics
