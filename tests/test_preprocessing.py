@@ -96,6 +96,48 @@ def test_centers_from_maximum_of_images(tmp_path,monkeypatch):
     np.testing.assert_allclose(dict_image_preprocessing["y0_at_planes"],[50e-6,50e-6])
     np.testing.assert_allclose(dict_image_preprocessing["z0_at_planes"],[50e-6,50e-6])
 
+# after changing the centers, transferring the images again must give the same result of a complete preprocessing with those centers
+@pytest.mark.parametrize("allow_partially_measured_planes",[False,True])
+@pytest.mark.parametrize("geometry",["cylindrical","cartesian"])
+def test_transfer_of_images_with_new_centers(geometry,allow_partially_measured_planes,tmp_path,monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    if allow_partially_measured_planes:
+        # part of the disc of radius r_max_coordinate_change is outside the images
+        new_centers                          = {"y0_at_planes": np.array([30.1e-6,50.3e-6]),"z0_at_planes": np.array([50.2e-6,70.7e-6])}
+    else:
+        new_centers                          = {"y0_at_planes": np.array([48.1e-6,50.3e-6]),"z0_at_planes": np.array([50.2e-6,51.7e-6])}
+
+    dict_image_preprocessing,dict_mesh,_     = create_inputs(geometry,200,200)
+    dict_image_preprocessing["allow_partially_measured_planes"] = allow_partially_measured_planes
+    dict_image_preprocessing,dict_mesh       = prepare_input_fluence_images(dict_image_preprocessing,dict_mesh)
+    dict_image_preprocessing,dict_mesh       = transfer_fluence_images_to_reconstruction_grid(dict_image_preprocessing,dict_mesh)
+    dict_image_preprocessing.update(new_centers)
+    dict_image_preprocessing,dict_mesh       = transfer_fluence_images_to_reconstruction_grid(dict_image_preprocessing,dict_mesh)
+    # these two functions do not write files
+    assert list(tmp_path.iterdir())==[]
+
+    expected_dict_image_preprocessing,expected_dict_mesh,_ = create_inputs(geometry,200,200)
+    expected_dict_image_preprocessing["allow_partially_measured_planes"] = allow_partially_measured_planes
+    expected_dict_image_preprocessing.update(new_centers)
+    expected_dict_image_preprocessing,_      = process_input_fluence_images(expected_dict_image_preprocessing,expected_dict_mesh)
+
+    for key in expected_dict_image_preprocessing.keys():
+        if key!="time_image_preprocessing":
+            np.testing.assert_array_equal(dict_image_preprocessing[key],expected_dict_image_preprocessing[key])
+
+# in cylindrical geometry, the reconstruction does not need the images in the cartesian grid
+def test_reconstruction_without_cartesian_images(tmp_path,monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    dict_image_preprocessing,dict_mesh,dict_GSA = create_inputs("cylindrical",200,200)
+    dict_image_preprocessing,dict_mesh          = process_input_fluence_images(dict_image_preprocessing,dict_mesh)
+    dict_GSA                                    = field_reconstruction_GSA(dict_image_preprocessing,dict_mesh,dict_GSA)
+
+    dict_image_preprocessing,dict_mesh          = transfer_fluence_images_to_reconstruction_grid(dict_image_preprocessing,dict_mesh,compute_cartesian_images_for_check=False)
+    assert "fluence_exp_images_cartesian" not in dict_image_preprocessing.keys()
+    dict_GSA_without_cartesian_images           = create_inputs("cylindrical",200,200)[2]
+    dict_GSA_without_cartesian_images           = field_reconstruction_GSA(dict_image_preprocessing,dict_mesh,dict_GSA_without_cartesian_images)
+    np.testing.assert_array_equal(dict_GSA_without_cartesian_images["error_fit"],dict_GSA["error_fit"])
+
 # the saved files must allow to perform another reconstruction, or to repeat the preprocessing with different parameters
 @pytest.mark.parametrize("geometry",["cylindrical","cartesian"])
 def test_saved_files_can_be_used_again(geometry,tmp_path,monkeypatch):

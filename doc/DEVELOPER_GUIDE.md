@@ -34,13 +34,9 @@ flowchart TD
     inputs["Inputs of the user:<br>dict_image_preprocessing, dict_mesh, dict_GSA"]
 
     subgraph preprocessing["process_input_fluence_images"]
-        filter["filter_and_remove_background_from_input_images"]
-        centers["find_image_centers"]
-        energy["compute_reference_plane_energy"]
-        radius["compute_effective_r_max"]
-        transfer["transfer_fluence_images_to_cylindrical_grid<br>or transfer_fluence_images_to_cartesian_grid"]
-        mask["create_mask_inside_r_max"]
-        filter --> centers --> energy --> radius --> transfer --> mask
+        prepare["prepare_input_fluence_images<br>filter, first centers, energy at the reference plane"]
+        transfer["transfer_fluence_images_to_reconstruction_grid<br>effective radius, transfer to the grid, masks"]
+        prepare --> transfer
     end
 
     subgraph reconstruction["field_reconstruction_GSA"]
@@ -57,8 +53,8 @@ flowchart TD
 
     plots["Plots:<br>plot_error_evolution, plot_diffraction,<br>plot_lineouts, plots_reconstructed_fluence"]
 
-    inputs --> filter
-    mask --> amplitude
+    inputs --> prepare
+    transfer --> amplitude
     output --> plots
 ```
 
@@ -188,7 +184,10 @@ These two properties are used in the GSA-MD loop. The integrals are computed wit
 ## The image preprocessing
 
 Implemented in `image_preprocessing/preprocessing_functions.py`. The function `process_input_fluence_images` prepares the measured fluence $`F_\mathrm{exp}`$
-used by the reconstruction, calling these functions one after the other:
+used by the reconstruction. It calls two functions, then it saves the dictionaries in the directory `outputs`.
+The arrays that can be computed again, or that are not used by the reconstruction, are not saved to reduce the size of the file.
+
+**Operations that do not depend on the centers of the images.** The function `prepare_input_fluence_images` calls:
 
 1. `check_preprocessing_and_mesh_inputs`: check the inputs and set the default values of the missing ones.
 
@@ -210,6 +209,8 @@ F = 0 \;\;\mathrm{where}\;\; F<\mathrm{threshold}
 W = \sum F_\mathrm{reference}\,\Delta^2
 ```
 
+**Operations that depend on the centers of the images.** The function `transfer_fluence_images_to_reconstruction_grid` calls:
+
 5. `compute_effective_r_max`: compute $`r_\mathrm{max}`$ (`r_max_effective`), the radius beyond which the fluence is set to zero.
 It is equal to `r_max_coordinate_change`, or if this is not given to the radius of the largest disc, around the centers, contained in all the images.
 
@@ -217,7 +218,7 @@ It is equal to `r_max_coordinate_change`, or if this is not given to the radius 
 
 7. `create_mask_inside_r_max`: create the masks of the measured points (see below).
 
-At the end, the dictionaries are saved in the directory `outputs`. The arrays that can be computed again, or that are not used by the reconstruction, are not saved to reduce the size of the file.
+To try different centers, e.g. in an optimization, `prepare_input_fluence_images` can be called only once, and `transfer_fluence_images_to_reconstruction_grid` for each set of centers.
 
 **Reconstruction grid.** Its spacing along $`r`$, or $`y`$ and $`z`$, is equal to the size of a pixel, and its origin is the center of the images.
 In cylindrical geometry, with $`i`$ and $`j`$ starting from 0:
@@ -250,7 +251,8 @@ F_\mathrm{exp} = F\,\frac{W}{\int F\,dS}
 This is necessary because the energy of a sum of modes does not change during the propagation.
 At the end, the small negative values that can be created by the interpolation are set to zero, because the reconstruction uses $`\sqrt{F_\mathrm{exp}}`$.
 
-In cylindrical geometry, the images are also transferred to a cartesian grid with the size of the input images. This is used only in the plots and lineouts, to check the interpolation.
+In cylindrical geometry, the images are also transferred to a cartesian grid with the size of the input images. This is used only in the plots and lineouts, to check the interpolation,
+thus it can be avoided with the argument `compute_cartesian_images_for_check = False` of `transfer_fluence_images_to_reconstruction_grid`.
 
 **Masks.** A fluence equal to zero can be a measured value or a point that was not measured. The difference is stored in arrays of booleans:
 
@@ -488,7 +490,7 @@ The tests are in the directory `tests`. The [README](../README.md) explains how 
 
 | File                      | What is checked                                                                                   |
 |---------------------------|---------------------------------------------------------------------------------------------------|
-| `test_preprocessing.py`   | preprocessing in the two geometries, images with an odd number of pixels, saved files used again   |
+| `test_preprocessing.py`   | preprocessing in the two geometries, images with an odd number of pixels, choice of the centers, saved files used again |
 | `test_mode_basis.py`      | the projection of a sum of modes gives the initial coefficients, energy check, use of `numba`     |
 | `test_propagators.py`     | propagation of a Gaussian beam with the two propagators of the GSA                                |
 | `test_reconstruction.py`  | error of the example, plots, results independent of the grid size, same results with `numba`      |

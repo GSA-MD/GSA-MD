@@ -163,7 +163,8 @@ def cylindrical_geometry_save_reconstructed_fluence_and_lineouts_axis_y_and_z(di
     ### in case the reconstruction is performed with a cylindrical grid.
     ### Lineouts along the y and z axis are computed:
     ### - on the image used for the reconstruction using the cylindrical grid, at theta=0,pi and theta=pi/2,3pi/2;
-    ### - on the image used for the reconstruction before change to cylindrical coordinates, using a cartesian grid. 
+    ### - on the image used for the reconstruction before change to cylindrical coordinates, using a cartesian grid,
+    ###   if it was computed in the preprocessing.
     ### Computing both allows to check that the results are consistent with the two coordinate systems.
     ### It also stores the reconstructed fluence on the whole grid used for the reconstruction.
     
@@ -185,12 +186,6 @@ def cylindrical_geometry_save_reconstructed_fluence_and_lineouts_axis_y_and_z(di
     fluence_exp_circular            = dict_image_preprocessing["fluence_exp_images_circular"]
     fluence_exp_circular_axis_y     = np.zeros(shape=(np.size(plane_x_coordinates),2*np.size(r_mesh)))
     fluence_exp_circular_axis_z     = np.zeros(shape=(np.size(plane_x_coordinates),2*np.size(r_mesh)))
-    
-    fluence_exp_cartesian           = dict_image_preprocessing["fluence_exp_images_cartesian"]
-    ny                              = np.size(fluence_exp_cartesian[0,:,0])
-    nz                              = np.size(fluence_exp_cartesian[0,0,:])
-    fluence_exp_cartesian_axis_y    = np.zeros(shape=(np.size(plane_x_coordinates),ny))
-    fluence_exp_cartesian_axis_z    = np.zeros(shape=(np.size(plane_x_coordinates),nz))
     
     for i_plane in range(np.size(plane_x_coordinates)):
         
@@ -224,26 +219,22 @@ def cylindrical_geometry_save_reconstructed_fluence_and_lineouts_axis_y_and_z(di
                                                                 [np.flipud(fluence_exp_circular[i_plane,:,3*ntheta//4]),
                                                                 fluence_exp_circular[i_plane,:,ntheta//4]]
                                                                     )
-                                                                
-        if nz%2==0:
-            fluence_exp_cartesian_axis_y [i_plane,:]      = 0.5*(fluence_exp_cartesian           [i_plane,:,nz//2-1]+fluence_exp_cartesian           [i_plane,:,nz//2])
-        else:
-            fluence_exp_cartesian_axis_y [i_plane,:]      =      fluence_exp_cartesian           [i_plane,:,nz//2]
-            
-        if ny%2==0:                      
-            fluence_exp_cartesian_axis_z [i_plane,:]      = 0.5*(fluence_exp_cartesian           [i_plane,ny//2-1,:]+fluence_exp_cartesian           [i_plane,ny//2,:])
-        else:
-            fluence_exp_cartesian_axis_z [i_plane,:]      =      fluence_exp_cartesian           [i_plane,ny//2,:]
-            
-            
+
     dict_GSA["fluence_reconstruction_circular"       ] = fluence_reconstruction_circular
     dict_GSA["fluence_reconstruction_circular_axis_y"] = fluence_reconstruction_axis_y
     dict_GSA["fluence_reconstruction_circular_axis_z"] = fluence_reconstruction_axis_z 
     dict_GSA["fluence_exp_circular_axis_y"           ] = fluence_exp_circular_axis_y
     dict_GSA["fluence_exp_circular_axis_z"           ] = fluence_exp_circular_axis_z
-    dict_GSA["fluence_exp_cartesian_axis_y"          ] = fluence_exp_cartesian_axis_y
-    dict_GSA["fluence_exp_cartesian_axis_z"          ] = fluence_exp_cartesian_axis_z
-    
+
+    if "fluence_exp_images_cartesian" in dict_image_preprocessing.keys():
+
+        fluence_exp_cartesian                          = dict_image_preprocessing["fluence_exp_images_cartesian"]
+        _,ny,nz                                        = fluence_exp_cartesian.shape
+
+        # with an even number of points the axis is between the two central points
+        dict_GSA["fluence_exp_cartesian_axis_y"      ] = 0.5*(fluence_exp_cartesian[:,:,(nz-1)//2]+fluence_exp_cartesian[:,:,nz//2])
+        dict_GSA["fluence_exp_cartesian_axis_z"      ] = 0.5*(fluence_exp_cartesian[:,(ny-1)//2,:]+fluence_exp_cartesian[:,ny//2,:])
+
     return dict_GSA
     
 def cartesian_geometry_save_reconstructed_fluence_and_lineouts_axis_y_and_z(dict_image_preprocessing,dict_mesh,dict_GSA):

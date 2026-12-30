@@ -96,7 +96,24 @@ The user can provide a center for each image, in the form of lists or arrays wit
 and `dict_image_preprocessing["z0_at_planes"]`. If the user does not provide them,
 they will be set by default as the coordinates of the maximum of each image.
 This feature allows the user also to perform an optimization on the image center coordinates
-to minimize the reconstruction error, as described in [Moulanier2023a]. 
+to minimize the reconstruction error, as described in [Moulanier2023a].
+In this case, it is not necessary to repeat all the preprocessing for each set of centers:
+
+```python
+# operations that do not depend on the centers, e.g. the median filter
+dict_image_preprocessing, dict_mesh = prepare_input_fluence_images(dict_image_preprocessing,dict_mesh)
+
+# for each set of centers
+dict_image_preprocessing["y0_at_planes"] = y0_at_planes
+dict_image_preprocessing["z0_at_planes"] = z0_at_planes
+dict_image_preprocessing, dict_mesh = transfer_fluence_images_to_reconstruction_grid(
+                                        dict_image_preprocessing,dict_mesh,compute_cartesian_images_for_check=False)
+```
+
+These functions do not write files. With `compute_cartesian_images_for_check=False`, in cylindrical geometry the images in the cartesian grid
+are not computed. They are necessary only for the plots, thus this function must be called again with the final centers and without this option before plotting the results.
+In an optimization of the centers, `dict_image_preprocessing["r_max_coordinate_change"]` should be given and kept constant,
+because the reconstruction error depends on the radius where it is computed.
 
 In cylindrical coordinates, the cylindrical grids will have a shape `dict_mesh["nr_converted_image"],dict_mesh["ntheta"]`. 
 In cartesian coordinates, the grids will have a shape `dict_mesh["ny_converted_image"],dict_mesh["nz_converted_image"]`. 

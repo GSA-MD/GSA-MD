@@ -11,72 +11,28 @@ from scipy.ndimage       import map_coordinates
 from concurrent.futures  import ThreadPoolExecutor
 
 def process_input_fluence_images(dict_image_preprocessing,dict_mesh):
-    
-    ### This is the main preprocessing function,
-    ### which calls the following functions in sequence: 
-    ### - check_preprocessing_and_mesh_inputs
-    ### - filter_and_remove_background_from_input_images
-    ### - find_image_centers
-    ### - compute_reference_plane_energy
-    ### - compute_effective_r_max
-    ### - convert_images_from_cartesian_to_circular_coordinates (if geometry=="cylindrical")
-    ### - convert_images_cartesian_coordinates                  (if geometry=="cartesian")
-    ### - create_mask_inside_r_max
-    ### In the process, if not already present, the following data are added 
-    ### to the dictionaries provided as input
-    ### - image_center_coordinates
-    ### - r_max_effective (radius actually used to cut the images and to define the mask inside_r_max)
-    ### - measured_region_circular and/or measured_region_cartesian (points of the converted images that were measured)
-    ### - inside_r_max_and_measured (for each plane, points inside r_max_effective that were measured)
-    ### - preprocessed_images (i.e. the preprocessed input images and their conversion to the cylindrical/cartesian grid)
-    ### - transverse_mesh (r_mesh,theta_mesh or y_mesh,z_mesh)
-    
+
+    ### This is the main preprocessing function. It calls the following functions in sequence:
+    ### - prepare_input_fluence_images                   (operations that do not depend on the centers of the images)
+    ### - transfer_fluence_images_to_reconstruction_grid (operations that depend on the centers of the images)
+    ### then it saves the dictionaries in the folder outputs.
+    ### To try different centers for the same images, the first function can be called once
+    ### and the second one for each set of centers.
+
     print("\n### Preprocessing of the input fluence images \n")
     time_image_preprocessing = time.time()
-    
+
     ##### Create folder that will contain the dictionaries and the outputs
     ##### from this execution of the program
     os.mkdir("outputs")
-    
-    
-    ##### Check coherence of inputs and add the missing entries in the input dictionaries
-    dict_image_preprocessing, dict_mesh = check_preprocessing_and_mesh_inputs(dict_image_preprocessing,dict_mesh)
-    
-    ##### Preliminary image preprocessing: filering and background removal
-    dict_image_preprocessing            = filter_and_remove_background_from_input_images(dict_image_preprocessing)
-    
-    ##### Find image centers if not provided by user and store them
-    dict_image_preprocessing, dict_mesh = find_image_centers(dict_image_preprocessing,dict_mesh)
-    
-    ##### Compute energy in the reference plane
-    dict_image_preprocessing            = compute_reference_plane_energy(dict_image_preprocessing)
-    
-    ##### Check if the disc of radius r_max_coordinate_change around the center of each image
-    ##### is fully contained in that image, and define r_max_effective
-    dict_image_preprocessing            = compute_effective_r_max(dict_image_preprocessing)
 
-    ##### Use the image center coordinates to either:
-    ##### - convert the images from cartesian to cylindrical coordinates (geometry="cylindrical")
-    ##### - center the images in cartesian coordinates                   (geometry="cartesian"  )
-    
-    if dict_image_preprocessing["geometry"]=="cylindrical":
-        # Create the mesh, convert and store the images in cylindrical coordinates
-        # and save also a centered image in a cartesian grid to check the consistency of the images in the two grids
-        dict_image_preprocessing, dict_mesh = transfer_fluence_images_to_cylindrical_grid(dict_image_preprocessing,dict_mesh)
-    else:
-        # Create the mesh, center the images in a cartesian grid
-        ny = dict_mesh["ny_converted_image"]
-        nz = dict_mesh["nz_converted_image"]
-        dict_image_preprocessing, dict_mesh = transfer_fluence_images_to_cartesian_grid(dict_image_preprocessing,dict_mesh,ny=ny,nz=nz)
-    
-    ## define a mask equal to False for r > r_max_effective,
-    ## and a mask for each plane equal to False for r > r_max_effective or where the image was not measured
-    dict_image_preprocessing                = create_mask_inside_r_max(dict_image_preprocessing,dict_mesh)
-    
+    dict_image_preprocessing, dict_mesh = prepare_input_fluence_images(dict_image_preprocessing,dict_mesh)
+    dict_image_preprocessing, dict_mesh = transfer_fluence_images_to_reconstruction_grid(dict_image_preprocessing,dict_mesh)
+
     ## save time for preprocessing
     time_image_preprocessing                = time.time() - time_image_preprocessing
     dict_image_preprocessing["time_image_preprocessing"] = time_image_preprocessing
-    
+
     # Save dictionaries after the preprocessing
     # The filtered images are not saved because they can be computed again from the input images, which are saved.
     # In cylindrical geometry the measured region in the cartesian grid is not used by the reconstruction
@@ -86,7 +42,76 @@ def process_input_fluence_images(dict_image_preprocessing,dict_mesh):
     dict_image_preprocessing_to_save        = {key: dict_image_preprocessing[key] for key in dict_image_preprocessing.keys() if key not in arrays_not_saved}
     np.save ("outputs/dict_image_preprocessing.npy", dict_image_preprocessing_to_save )
     np.save ("outputs/dict_mesh.npy"               , dict_mesh                )
-        
+
+    return dict_image_preprocessing, dict_mesh
+
+
+def prepare_input_fluence_images(dict_image_preprocessing,dict_mesh):
+
+    ### This function performs the preprocessing operations that do not depend on the centers of the images.
+    ### If the centers are not provided by the user, they are found here from the maximum of each image.
+    ### If not already present, the following data are added to the dictionaries provided as input:
+    ### - default values of the missing inputs
+    ### - filtered_images_no_background_noise
+    ### - y0_at_planes, z0_at_planes (centers of the images)
+    ### - energy_reference_plane
+
+    ##### Check coherence of inputs and add the missing entries in the input dictionaries
+    dict_image_preprocessing, dict_mesh = check_preprocessing_and_mesh_inputs(dict_image_preprocessing,dict_mesh)
+
+    ##### Preliminary image preprocessing: filering and background removal
+    dict_image_preprocessing            = filter_and_remove_background_from_input_images(dict_image_preprocessing)
+
+    ##### Find image centers if not provided by user and store them
+    dict_image_preprocessing, dict_mesh = find_image_centers(dict_image_preprocessing,dict_mesh)
+
+    ##### Compute energy in the reference plane
+    dict_image_preprocessing            = compute_reference_plane_energy(dict_image_preprocessing)
+
+    return dict_image_preprocessing, dict_mesh
+
+
+def transfer_fluence_images_to_reconstruction_grid(dict_image_preprocessing,dict_mesh,compute_cartesian_images_for_check=True):
+
+    ### This function transfers the images prepared by prepare_input_fluence_images to the grid used for the reconstruction,
+    ### using the centers y0_at_planes, z0_at_planes. It can be called again after changing them.
+    ### The following data are added to the dictionaries provided as input, or replaced:
+    ### - r_max_effective (radius actually used to cut the images and to define the mask inside_r_max)
+    ### - fluence_exp_images_circular and/or fluence_exp_images_cartesian (fluence on the cylindrical/cartesian grid)
+    ### - measured_region_circular and/or measured_region_cartesian (points of the converted images that were measured)
+    ### - inside_r_max and inside_r_max_and_measured (points inside r_max_effective, and for each plane those that were measured)
+    ### - r_mesh,theta_mesh and/or y_mesh,z_mesh
+    ### In cylindrical geometry, the centered images in a cartesian grid are only used by the lineouts and by the plots.
+    ### If compute_cartesian_images_for_check = False, they are not computed.
+
+    ##### Check if the disc of radius r_max_coordinate_change around the center of each image
+    ##### is fully contained in that image, and define r_max_effective
+    dict_image_preprocessing                = compute_effective_r_max(dict_image_preprocessing)
+
+    ##### Use the image center coordinates to either:
+    ##### - convert the images from cartesian to cylindrical coordinates (geometry="cylindrical")
+    ##### - center the images in cartesian coordinates                   (geometry="cartesian"  )
+
+    if dict_image_preprocessing["geometry"]=="cylindrical":
+        dict_image_preprocessing, dict_mesh = transfer_fluence_images_to_cylindrical_grid(dict_image_preprocessing,dict_mesh)
+        if compute_cartesian_images_for_check:
+            # center the images also in a cartesian grid, to check the accuracy of the coordinate change
+            # this grid has the same number of points of the input images, a larger one would only contain additional zeros
+            _,ny,nz                             = dict_image_preprocessing["filtered_images_no_background_noise"].shape
+            dict_image_preprocessing, dict_mesh = transfer_fluence_images_to_cartesian_grid(dict_image_preprocessing,dict_mesh,ny=ny,nz=nz)
+        else:
+            # remove the images computed with other centers, if present
+            dict_image_preprocessing.pop("fluence_exp_images_cartesian",None)
+            dict_image_preprocessing.pop("measured_region_cartesian"   ,None)
+    else:
+        ny                                  = dict_mesh["ny_converted_image"]
+        nz                                  = dict_mesh["nz_converted_image"]
+        dict_image_preprocessing, dict_mesh = transfer_fluence_images_to_cartesian_grid(dict_image_preprocessing,dict_mesh,ny=ny,nz=nz)
+
+    ## define a mask equal to False for r > r_max_effective,
+    ## and a mask for each plane equal to False for r > r_max_effective or where the image was not measured
+    dict_image_preprocessing                = create_mask_inside_r_max(dict_image_preprocessing,dict_mesh)
+
     return dict_image_preprocessing, dict_mesh
 
 
@@ -436,10 +461,6 @@ def transfer_fluence_images_to_cylindrical_grid(dict_image_preprocessing,dict_me
     # ensure that the interpolation did not create negative values
     # if this happens, NaN values are created very soon in the GSA-MD
     fluence_exp_images_circular[fluence_exp_images_circular < 0.] = 0.
-    
-    # save a the experimental images also in a centered cartesian grid, to check the accuracy of the coordinate change
-    # this grid has the same number of points of the input images, a larger one would only contain additional zeros
-    dict_image_preprocessing,dict_mesh = transfer_fluence_images_to_cartesian_grid(dict_image_preprocessing,dict_mesh,ny=width,nz=height)
     
     # Save the new variables
     dict_image_preprocessing["fluence_exp_images_circular"] = fluence_exp_images_circular 
