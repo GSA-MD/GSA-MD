@@ -91,7 +91,7 @@ def LG_pl_field_x_r(lambda_0,p,l,dict_mesh,dict_mode_basis,check_total_power_int
             elif (dict_mode_basis["LG_mode_type"]=="sinusoidal"):
                 if l==0:
                     if (integral_at_plane>1.05/(2*np.pi)) or (integral_at_plane<0.95/(2*np.pi)):
-                        print("ERROR: total power at plane ",i_plane," in the x,r part is ",integral_at_plane, ", too far from 1/(pi/2)")
+                        print("ERROR: total power at plane ",i_plane," in the x,r part is ",integral_at_plane, ", too far from 1/(2pi)")
                         print("If it is lower than 1, try to choose a larger radius for the mesh or a smaller waist")
                         sys.exit()
                 else:
@@ -177,13 +177,11 @@ def plot_real_part_LG_mode(i_plane,p,l,dict_mesh,dict_mode_basis):
     # Plot the real part of the field of the LG^pl mode,
     # for a given plane of index i_plane, in a cartesian and a polar plot.
     
-    r_mesh     = dict_mesh["r_mesh"]
-    theta_mesh = dict_mesh["theta_mesh"]
-    
     if i_plane < 0 or i_plane >= np.size(dict_mesh["plane_x_coordinates"]):
         raise ValueError("Plane index out of range.")
         
-    LG_fields_at_x_r      = dict_mode_basis["LG_fields_at_x_r"  ][p,l,i_plane,:]
+    # the part dependent on r is the same for l and -l
+    LG_fields_at_x_r      = dict_mode_basis["LG_fields_at_x_r"  ][p,abs(l),i_plane,:]
     field                 = LG_fields_at_x_r[:]
     
     if (dict_mode_basis["LG_mode_type"]=="helical"):
@@ -205,7 +203,6 @@ def plot_real_part_LG_mode(i_plane,p,l,dict_mesh,dict_mode_basis):
     plt.figure(figsize=(12, 6))
     plt.subplot(1, 2, 1)
     plt.grid(False)  # Disable the grid explicitly
-    #plt.pcolormesh(theta_mesh, r_mesh, np.abs(self.field_at_plane[i_plane, :, :]), shading='auto', cmap='afmhot_r')
     plt.pcolormesh(theta_meshgrid,r_meshgrid,np.real(field), shading='auto', cmap='afmhot_r')
     plt.title('Real part (Polar) - Plane '+str(i_plane)+', p,l = '+str(p)+', '+str(l))
     plt.xlabel('Theta (radians)')
@@ -214,8 +211,7 @@ def plot_real_part_LG_mode(i_plane,p,l,dict_mesh,dict_mode_basis):
     # Polar plot
     plt.subplot(1, 2, 2, projection='polar')
     plt.grid(False)  # Disable the grid explicitly
-    #c = plt.pcolormesh(theta_mesh, r_mesh, np.abs(self.field_at_plane[i_plane, :, :]), shading='auto', cmap='afmhot_r')
-    c = plt.pcolormesh(theta_meshgrid,r_meshgrid,np.real(field), shading='auto', cmap='afmhot_r')
+    plt.pcolormesh(theta_meshgrid,r_meshgrid,np.real(field), shading='auto', cmap='afmhot_r')
     plt.title('Real part (Polar) - Plane '+str(i_plane)+', p,l = '+str(p)+', '+str(l))
         
     plt.tight_layout()

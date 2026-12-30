@@ -3,9 +3,7 @@
 ###### This module contains the pre-processing operations for the GSA
 
 import numpy             as np
-import matplotlib.pyplot as plt
-import scipy.signal      as signal
-import scipy.ndimage,os,sys,time
+import os,sys,time
 from scipy.ndimage       import median_filter
 from scipy.ndimage       import map_coordinates, spline_filter
 from concurrent.futures  import ThreadPoolExecutor
@@ -423,7 +421,6 @@ def transfer_fluence_images_to_cylindrical_grid(dict_image_preprocessing,dict_me
     
     fluence_exp_images_cartesian  = dict_image_preprocessing["filtered_images_no_background_noise"]
     spline_coefficients           = dict_image_preprocessing["spline_coefficients_of_images"      ]
-    index_reference_plane         = dict_image_preprocessing["index_reference_plane"              ]
     length_per_pixel              = dict_image_preprocessing["length_per_pixel"                   ]
     y0_at_planes                  = dict_image_preprocessing["y0_at_planes"                       ]
     z0_at_planes                  = dict_image_preprocessing["z0_at_planes"                       ]
@@ -512,7 +509,6 @@ def transfer_fluence_images_to_cartesian_grid(dict_image_preprocessing,dict_mesh
     
     fluence_exp_images_cartesian       = dict_image_preprocessing["filtered_images_no_background_noise"]
     spline_coefficients                = dict_image_preprocessing["spline_coefficients_of_images"      ]
-    index_reference_plane              = dict_image_preprocessing["index_reference_plane"              ]
     length_per_pixel                   = dict_image_preprocessing["length_per_pixel"                   ]
     y0_at_planes                       = dict_image_preprocessing["y0_at_planes"                       ]
     z0_at_planes                       = dict_image_preprocessing["z0_at_planes"                       ]

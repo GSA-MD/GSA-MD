@@ -8,7 +8,6 @@ from .reconstruction_utilities   import check_GSA_inputs,compute_experimental_fi
 from .reconstruction_diagnostics import final_output_dump,initialize_diagnostics
 from .GSA_loop                   import GSA
 from .GSA_MD_loop                import GSA_MD
-import os,sys
 
 def field_reconstruction_GSA(dict_image_preprocessing,dict_mesh,dict_GSA):
     

@@ -3,10 +3,8 @@
 ###### This module contains some utilities for the GSA reconstruction
 
 import numpy as np
-import os,sys
-from scipy import signal
+import sys
 from ..mode_basis import whole_grid
-#from numba import njit
 
 
 def check_GSA_inputs(dict_image_preprocessing,dict_GSA):
@@ -152,8 +150,6 @@ def compute_delta(E_reconstructed_this_plane,field_amplitude_exp_this_plane,dict
     else:
         mask_amplitude_correction                    = dict_image_preprocessing["inside_r_max_and_measured"][i_plane][grid_region]
     delta                                            = np.square(field_amplitude_exp_this_plane) - np.square(np.abs(E_reconstructed_this_plane))
-    # delta                                            = np.zeros_like(field_amplitude_exp_this_plane)
-    # delta                                            = compute_delta_numba(delta,field_amplitude_exp_this_plane,E_reconstructed_this_plane)
     delta                                           /= np.amax(field_amplitude_exp_this_plane)**2  
     delta[~mask_amplitude_correction]                = 0.  # how should we treat these points out of rmax?    #-np.inf # this will give np.exp(delta)=0 in these points
 
@@ -168,28 +164,11 @@ def correct_field_amplitude(E_reconstructed_this_plane,field_amplitude_exp_this_
     # it is done on the reconstructed field 
     # and not on the amplitude of the experimental field multiplied by the phase of the reconstructed field
     E_corrected                                      = E_reconstructed_this_plane * np.exp(delta) 
-    # E_corrected                                      = np.zeros_like(E_reconstructed_this_plane)
-    # E_corrected                                      = correct_field_numba(E_corrected,E_reconstructed_this_plane,delta)
     
     # this line is the same approach as I. Moulanier's paper on JOSAB
     #E_corrected  = field_amplitude_exp_this_plane * np.exp(1j*np.angle(E_reconstructed_this_plane)) * np.exp(delta)
     
     return E_corrected
-
-# @njit(parallel=False)    
-# def compute_delta_numba(delta,field_amplitude_exp_this_plane,E_reconstructed_this_plane):
-#     for index_0 in range(field_amplitude_exp_this_plane.shape[0]):
-#         for index_1 in range(field_amplitude_exp_this_plane.shape[1]):
-#             delta[index_0,index_1] = field_amplitude_exp_this_plane[index_0,index_1]-np.abs(E_reconstructed_this_plane[index_0,index_1])
-#     return delta
-# 
-# @njit(parallel=False)    
-# def correct_field_numba(E_corrected,E_reconstructed_this_plane,delta):
-#     for index_0 in range(E_corrected.shape[0]):
-#         for index_1 in range(E_corrected.shape[1]):
-#             E_corrected[index_0,index_1] = E_reconstructed_this_plane[index_0,index_1] * np.exp(delta[index_0,index_1])
-#     return E_corrected
-
 
 def initialize_propagator(dict_mesh,dict_GSA):
 

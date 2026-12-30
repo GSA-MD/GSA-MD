@@ -8,8 +8,6 @@
 
 from .reconstruction_utilities   import initialize_propagator,propagate_field,correct_field_amplitude
 from .reconstruction_diagnostics import *
-from scipy.fft                   import fft2, ifft2, fftshift, ifftshift
-from scipy.ndimage               import median_filter
 import numpy as np
 
 def GSA(dict_image_preprocessing,dict_mesh,dict_GSA):

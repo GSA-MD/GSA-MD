@@ -8,7 +8,7 @@
 from .hermite_gauss_modes  import *
 from .laguerre_gauss_modes import *
 from .mode_basis_utilities import *
-import os,sys
+import sys
 
 def check_mode_basis_inputs(dict_image_preprocessing,lambda_0,dict_mode_basis):
     

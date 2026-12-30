@@ -11,13 +11,11 @@ from .reconstruction_diagnostics import *
 
 def GSA_MD(dict_image_preprocessing,dict_mesh,dict_GSA):
 
-    number_of_planes                 = np.size(dict_mesh["plane_x_coordinates"])
-
     ##### Extract the energy at the reference plane that was computed during preprocessing
     energy_reference_plane           = dict_image_preprocessing["energy_reference_plane"]
 
     ##### Check inputs for the construction of the mode basis
-    dict_mode_basis                  = check_mode_basis_inputs(dict_image_preprocessing,dict_GSA["lambda_0"],dict_GSA["dict_mode_basis"]) 
+    dict_GSA["dict_mode_basis"]      = check_mode_basis_inputs(dict_image_preprocessing,dict_GSA["lambda_0"],dict_GSA["dict_mode_basis"])
     
     ##### Store the fields of the mode basis
     dict_GSA["dict_mode_basis"]      = store_mode_basis_fields(dict_GSA["lambda_0"],dict_image_preprocessing,dict_mesh,dict_GSA["dict_mode_basis"])

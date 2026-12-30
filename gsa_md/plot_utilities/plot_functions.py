@@ -11,8 +11,6 @@
 import numpy as np
 import matplotlib.pyplot as plt
 import math
-from scipy.interpolate import griddata
-import os,sys
 import matplotlib.colors as mcolors
 
 #import scienceplots
@@ -43,7 +41,6 @@ def plot_error_evolution(dict_mesh,dict_GSA,fig_error_vs_iteration=None,fig_erro
     
     
     N_iterations               = dict_GSA["N_iterations"              ]
-    iterations_between_outputs = dict_GSA["iterations_between_outputs"]
     
     # Calculate mean and std across the planes for each iteration
     error_mean_iter = np.mean(dict_GSA["error_fit"], axis=1)    # Mean across planes
@@ -106,12 +103,10 @@ def compute_width_at_level_times_peak_value(x,y,level=0.5):
     
     x_array_midpoints = (x[1:]+x[:-1])/2. # array containing the midpoints in the x array
     index_y_peak      = np.where(y==y.max())[0][0]
-    x_peak            = x_array_midpoints[index_y_peak]
     y_peak            = y[index_y_peak]
     
-    # Iterative determination of FWHM : from the x_peak,
+    # Iterative determination of FWHM : from the position of the peak,
     # the x where y = level*y_peak are searched, on the left and on the right
-    #print("Peak at ", x_peak, ", max =",y_peak)
     left_peak_index   = index_y_peak
     right_peak_index  = index_y_peak
     while (y[left_peak_index]>y_peak*level and left_peak_index > 1):
@@ -121,7 +116,6 @@ def compute_width_at_level_times_peak_value(x,y,level=0.5):
         
     width             = x_array_midpoints[right_peak_index] - x_array_midpoints[left_peak_index]
 
-    #print("Peak at ", x_peak, ", max y =",y_peak,", width ", width )
     #print("level edges = ",x_array_midpoints[left_peak_index],", ",x_array_midpoints[right_peak_index])
     
     # returns the left and right borders of the peak, the peak width and the position of the peak

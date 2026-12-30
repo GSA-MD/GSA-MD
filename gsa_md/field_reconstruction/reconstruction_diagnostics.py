@@ -5,11 +5,8 @@
 
 from ..mode_basis    import *
 from .reconstruction_utilities import propagate_field
-from scipy.fft import fft2, ifft2, fftshift, ifftshift
 import numpy               as np
-import scipy.constants     as sc
 import os,sys,time,psutil
-import matplotlib.pyplot as plt
 
 
 def initialize_diagnostics(dict_GSA,dict_mesh):

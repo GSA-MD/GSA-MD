@@ -3,6 +3,7 @@
 
 import numpy as np
 import pytest
+import matplotlib.pyplot as plt
 from gsa_md.mode_basis import *
 
 lambda_0                 = 0.8e-6                    # [m]
@@ -135,3 +136,20 @@ def test_LG_operations_with_numba(LG_mode_type):
         results.append([field,projected_coefficients])
     np.testing.assert_allclose(results[1][0],results[0][0],rtol=0.,atol=1e-10*np.amax(np.abs(results[0][0])))
     np.testing.assert_allclose(results[1][1],results[0][1],rtol=0.,atol=1e-10)
+
+@pytest.mark.parametrize("l",[1,-1])
+def test_plots_of_modes(l):
+    # check that the plot functions run without errors, and that the modes with l and -l have the same amplitude along r
+    dict_mesh       = {"plane_x_coordinates": plane_x_coordinates,"r_mesh": (np.arange(200)+0.5)*0.5e-6,"theta_mesh": 2*np.pi/36*np.arange(36)}
+    dict_mode_basis = {"waist_0": waist_0,"x_focus": 0.,"Max_LG_index_p": 1,"Max_LG_index_l": 2,"LG_mode_type": "helical"}
+    dict_mode_basis = store_LG_mode_basis_fields(lambda_0,dict_mesh,dict_mode_basis)
+    plot_real_part_LG_mode(i_plane,1,l,dict_mesh,dict_mode_basis)
+    plotted_field   = plt.gca().collections[0].get_array().reshape(200,36)
+    # the two fields have the same value at theta = 0
+    np.testing.assert_allclose(plotted_field[:,0],np.real(dict_mode_basis["LG_fields_at_x_r"][1,1,i_plane,:]))
+
+    dict_mesh       = {"plane_x_coordinates": plane_x_coordinates,"y_mesh": (np.arange(200)-99.5)*1e-6,"z_mesh": (np.arange(210)-104.5)*1e-6}
+    dict_mode_basis = {"waist_0": waist_0,"x_focus": 0.,"Max_HG_index_m": 1,"Max_HG_index_n": 2}
+    dict_mode_basis = store_HG_mode_basis_fields(lambda_0,dict_mesh,dict_mode_basis)
+    plot_real_part_HG_mode(i_plane,1,2,dict_mesh,dict_mode_basis)
+    plt.close("all")

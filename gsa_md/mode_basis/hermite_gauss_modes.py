@@ -142,7 +142,7 @@ def plot_real_part_HG_mode(i_plane,m,n,dict_mesh,dict_mode_basis):
     plt.figure(figsize=(12, 6))
     plt.subplot(1, 2, 1)
     plt.grid(False)  # Disable the grid explicitly
-    plt.pcolormesh(y_meshgrid,z_meshgrid,np.real(field[0,:,:]), shading='auto', cmap='afmhot_r')
+    plt.pcolormesh(y_meshgrid,z_meshgrid,np.real(field), shading='auto', cmap='afmhot_r')
     plt.title('Real part- Plane '+str(i_plane)+', m,n = '+str(m)+', '+str(n))
     plt.xlabel('y (um)')
     plt.ylabel('z (um)')
