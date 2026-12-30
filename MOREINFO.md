@@ -126,7 +126,8 @@ Both are present in the dictionary returned by the preprocessing.
 
 The user can specify a radius around the image center, called `dict_image_preprocessing["r_max_coordinate_change"]` (in meters, default `np.inf`),
 beyond which the fluence is set to zero after the transfer to the grid 
-for the reconstruction. During the field reconstruction, the reconstructed field is also set to zero beyond this radius.
+for the reconstruction. During the GSA-MD, the reconstructed field is not corrected beyond this radius.
+In the GSA without mode decomposition, the reconstructed field is set to zero beyond this radius.
 The radius actually used is stored in `dict_image_preprocessing["r_max_effective"]`,
 together with `r_max_coordinate_change`, and it defines the mask `dict_image_preprocessing["inside_r_max"]`.
 Its value depends on the flag `dict_image_preprocessing["allow_partially_measured_planes"]` (default `False`),
@@ -152,7 +153,7 @@ The disc of radius `r_max_effective` can then be partially outside some images (
 the points of the disc outside an image are treated as not measured.
 At those points, the reconstruction does not apply any amplitude correction towards the experimental fluence,
 i.e. the reconstructed field is left free to evolve, constrained only by the measured points of the other planes
-and by the field being zero beyond `r_max_effective`;
+and, in the GSA without mode decomposition, by the field being zero beyond `r_max_effective`;
 at the reference plane in the GSA without mode decomposition, the amplitude of the reconstructed field is used at those points
 instead of the experimental one.
 The error of the fit is computed only on the measured points of each plane.
@@ -279,7 +280,7 @@ to those given in input during the propagation. The GSA-MD assumes that this
 complex field can be decomposed as a sum of modes in the chosen mode basis (LG/HG). 
 
 After `dict_GSA["N_iterations"]`, the result provided by the GSA-MD is the 
-estimate of the coefficients (`dict_GSA["Coeffs_LG_pl"]`/`dict_GSA["Coeffs_HG_mn"]`) 
+estimate of the coefficients (`dict_GSA["dict_mode_basis"]["Coeffs_LG_pl"]`/`dict_GSA["dict_mode_basis"]["Coeffs_HG_mn"]`)
 of the decomposition at the last iteration. 
 These coefficients allow to easily reconstruct the field at any position different 
 from those of the input planes using the analytical expressions of the LG/HG modes.
