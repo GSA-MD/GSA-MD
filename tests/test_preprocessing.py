@@ -2,7 +2,7 @@
 
 import numpy as np
 import pytest
-from scipy.ndimage import median_filter
+from scipy.ndimage import median_filter, map_coordinates
 import matplotlib.pyplot as plt
 from gsa_md.image_preprocessing  import *
 from gsa_md.field_reconstruction import *
@@ -95,6 +95,18 @@ def test_centers_from_maximum_of_images(tmp_path,monkeypatch):
     dict_image_preprocessing,_               = process_input_fluence_images(dict_image_preprocessing,dict_mesh)
     np.testing.assert_allclose(dict_image_preprocessing["y0_at_planes"],[50e-6,50e-6])
     np.testing.assert_allclose(dict_image_preprocessing["z0_at_planes"],[50e-6,50e-6])
+
+# the interpolation with the spline coefficients computed only once must give the same result of map_coordinates, also at the edges of the images
+def test_interpolation_of_images():
+    random_generator         = np.random.default_rng(0)
+    images                   = random_generator.uniform(size=(2,40,50))
+    dict_image_preprocessing = compute_spline_coefficients_of_images({"filtered_images_no_background_noise": images})
+    y_pixel                  = np.append(random_generator.uniform(0,39,size=1000),[0.,0.,39.,39.])
+    z_pixel                  = np.append(random_generator.uniform(0,49,size=1000),[0.,49.,0.,49.])
+    for i_plane in range(2):
+        interpolated_image   = interpolate_image(dict_image_preprocessing["spline_coefficients_of_images"][i_plane],y_pixel,z_pixel)
+        expected_image       = map_coordinates(images[i_plane],np.array([y_pixel,z_pixel]),order=2,mode="nearest")
+        np.testing.assert_allclose(interpolated_image,expected_image,rtol=0.,atol=1e-12)
 
 # after changing the centers, transferring the images again must give the same result of a complete preprocessing with those centers
 @pytest.mark.parametrize("allow_partially_measured_planes",[False,True])

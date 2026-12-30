@@ -84,7 +84,7 @@ The next tables show which part of the code writes each quantity and which parts
 | `allow_partially_measured_planes` | user or default → preprocessing, output |
 | `index_reference_plane` | user or default → preprocessing, loop (`GSA`), output (`GSA`) |
 | `y0_at_planes`, `z0_at_planes` | user or preprocessing → preprocessing |
-| `filtered_images_no_background_noise` | preprocessing → preprocessing |
+| `filtered_images_no_background_noise`, `spline_coefficients_of_images` | preprocessing → preprocessing |
 | `r_max_effective` | preprocessing → preprocessing |
 | `measured_region_circular`, `measured_region_cartesian` | preprocessing → preprocessing |
 | `energy_reference_plane` | preprocessing → preprocessing, modes, loop (`GSA_MD`) |
@@ -209,14 +209,16 @@ F = 0 \;\;\mathrm{where}\;\; F<\mathrm{threshold}
 W = \sum F_\mathrm{reference}\,\Delta^2
 ```
 
+5. `compute_spline_coefficients_of_images`: compute the coefficients used to interpolate the images (see below).
+
 **Operations that depend on the centers of the images.** The function `transfer_fluence_images_to_reconstruction_grid` calls:
 
-5. `compute_effective_r_max`: compute $`r_\mathrm{max}`$ (`r_max_effective`), the radius beyond which the fluence is set to zero.
+6. `compute_effective_r_max`: compute $`r_\mathrm{max}`$ (`r_max_effective`), the radius beyond which the fluence is set to zero.
 It is equal to `r_max_coordinate_change`, or if this is not given to the radius of the largest disc, around the centers, contained in all the images.
 
-6. `transfer_fluence_images_to_cylindrical_grid` or `transfer_fluence_images_to_cartesian_grid`: transfer the images to the reconstruction grid (see below).
+7. `transfer_fluence_images_to_cylindrical_grid` or `transfer_fluence_images_to_cartesian_grid`: transfer the images to the reconstruction grid (see below).
 
-7. `create_mask_inside_r_max`: create the masks of the measured points (see below).
+8. `create_mask_inside_r_max`: create the masks of the measured points (see below).
 
 To try different centers, e.g. in an optimization, `prepare_input_fluence_images` can be called only once, and `transfer_fluence_images_to_reconstruction_grid` for each set of centers.
 
@@ -241,6 +243,15 @@ F(r,\theta) = F_\mathrm{image}\left(y_0+r\cos\theta,\,z_0+r\sin\theta\right) \\[
 F(y,z) = F_\mathrm{image}\left(y_0+y,\,z_0+z\right)
 \end{gathered}
 ```
+
+With splines, an image is a sum of functions $`B`$, one for each pixel, which are different from zero only near that pixel:
+
+```math
+F_\mathrm{image}(y,z) = \sum_{ij} c_{ij}\,B\left(\frac{y}{\Delta}-i\right)B\left(\frac{z}{\Delta}-j\right)
+```
+
+The coefficients $`c_{ij}`$ depend on all the pixels of the image, but not on the points where it is interpolated, and computing them is slower than using them.
+For this reason they are computed only once, and not each time that the centers change. In cylindrical geometry, the image is interpolated only at the radii inside $`r_\mathrm{max}`$.
 
 The fluence is set to zero for $`r>r_\mathrm{max}`$ and outside the image. Then each image is multiplied by a constant, to have the same energy at all the planes:
 

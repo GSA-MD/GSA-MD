@@ -7,8 +7,14 @@ import matplotlib.pyplot as plt
 import scipy.signal      as signal
 import scipy.ndimage,os,sys,time
 from scipy.ndimage       import median_filter
-from scipy.ndimage       import map_coordinates
+from scipy.ndimage       import map_coordinates, spline_filter
 from concurrent.futures  import ThreadPoolExecutor
+
+# parameters of the interpolation of the images
+spline_order                    = 2
+# number of pixels added at each side of the images (with the values at their edges) before computing the spline coefficients,
+# to have an accurate interpolation near the edges
+number_of_pixels_added_at_edges = 12
 
 def process_input_fluence_images(dict_image_preprocessing,dict_mesh):
 
@@ -34,9 +40,9 @@ def process_input_fluence_images(dict_image_preprocessing,dict_mesh):
     dict_image_preprocessing["time_image_preprocessing"] = time_image_preprocessing
 
     # Save dictionaries after the preprocessing
-    # The filtered images are not saved because they can be computed again from the input images, which are saved.
+    # The filtered images and their spline coefficients are not saved because they can be computed again from the input images, which are saved.
     # In cylindrical geometry the measured region in the cartesian grid is not used by the reconstruction
-    arrays_not_saved                        = ["filtered_images_no_background_noise"]
+    arrays_not_saved                        = ["filtered_images_no_background_noise","spline_coefficients_of_images"]
     if dict_image_preprocessing["geometry"]=="cylindrical":
         arrays_not_saved.append("measured_region_cartesian")
     dict_image_preprocessing_to_save        = {key: dict_image_preprocessing[key] for key in dict_image_preprocessing.keys() if key not in arrays_not_saved}
@@ -55,6 +61,7 @@ def prepare_input_fluence_images(dict_image_preprocessing,dict_mesh):
     ### - filtered_images_no_background_noise
     ### - y0_at_planes, z0_at_planes (centers of the images)
     ### - energy_reference_plane
+    ### - spline_coefficients_of_images (used to interpolate the images)
 
     ##### Check coherence of inputs and add the missing entries in the input dictionaries
     dict_image_preprocessing, dict_mesh = check_preprocessing_and_mesh_inputs(dict_image_preprocessing,dict_mesh)
@@ -67,6 +74,9 @@ def prepare_input_fluence_images(dict_image_preprocessing,dict_mesh):
 
     ##### Compute energy in the reference plane
     dict_image_preprocessing            = compute_reference_plane_energy(dict_image_preprocessing)
+
+    ##### Compute the spline coefficients used to interpolate the images
+    dict_image_preprocessing            = compute_spline_coefficients_of_images(dict_image_preprocessing)
 
     return dict_image_preprocessing, dict_mesh
 
@@ -293,6 +303,25 @@ def compute_reference_plane_energy(dict_image_preprocessing):
     dict_image_preprocessing["energy_reference_plane"] = energy_reference_plane
     return dict_image_preprocessing
     
+def compute_spline_coefficients_of_images(dict_image_preprocessing):
+
+    ### The interpolation of an image with splines needs coefficients that depend on all its pixels,
+    ### but not on the points where the image is interpolated. Therefore they are computed only once.
+
+    images                      = dict_image_preprocessing["filtered_images_no_background_noise"]
+    spline_coefficients         = [spline_filter(np.pad(image,number_of_pixels_added_at_edges,mode="edge"),order=spline_order,mode="nearest") for image in images]
+    dict_image_preprocessing["spline_coefficients_of_images"] = np.array(spline_coefficients)
+
+    return dict_image_preprocessing
+
+def interpolate_image(spline_coefficients,y_pixel,z_pixel):
+
+    ### Interpolate an image at the coordinates y_pixel, z_pixel (arrays with the same shape, in units of pixels),
+    ### using the coefficients computed by compute_spline_coefficients_of_images
+
+    coordinates                 = np.array([y_pixel.flatten(), z_pixel.flatten()])+number_of_pixels_added_at_edges
+    return map_coordinates(spline_coefficients, coordinates, order=spline_order, mode="nearest", prefilter=False).reshape(y_pixel.shape)
+
 def compute_effective_r_max(dict_image_preprocessing):
 
     ### The radius r_max_effective is used to cut the images (and to define the mask inside_r_max).
@@ -386,6 +415,7 @@ def compute_effective_r_max(dict_image_preprocessing):
 def transfer_fluence_images_to_cylindrical_grid(dict_image_preprocessing,dict_mesh):
     
     fluence_exp_images_cartesian  = dict_image_preprocessing["filtered_images_no_background_noise"]
+    spline_coefficients           = dict_image_preprocessing["spline_coefficients_of_images"      ]
     index_reference_plane         = dict_image_preprocessing["index_reference_plane"              ]
     length_per_pixel              = dict_image_preprocessing["length_per_pixel"                   ]
     y0_at_planes                  = dict_image_preprocessing["y0_at_planes"                       ]
@@ -418,6 +448,9 @@ def transfer_fluence_images_to_cylindrical_grid(dict_image_preprocessing,dict_me
     # Create a grid of radius and theta
     r_meshgrid, theta_meshgrid  = np.meshgrid(r_mesh,theta_mesh,indexing='ij')
 
+    # Number of radii where the images are interpolated: the fluence is zero beyond r_max_effective
+    nr_inside_r_max             = np.sum(r_mesh <= r_max_effective)
+
     for i_plane in range(0,number_of_planes):
         
         # Convert polar coordinates to Cartesian coordinates (in pixel units)
@@ -429,17 +462,14 @@ def transfer_fluence_images_to_cylindrical_grid(dict_image_preprocessing,dict_me
                                               & (z_pixel_unclipped >= 0) & (z_pixel_unclipped <= height-1)
         
         # Ensure coordinates are within image bounds
-        y = np.clip(y_pixel_unclipped, 0, width - 1 )
-        z = np.clip(z_pixel_unclipped, 0, height - 1)
-        
+        y = np.clip(y_pixel_unclipped[0:nr_inside_r_max,:], 0, width - 1 )
+        z = np.clip(z_pixel_unclipped[0:nr_inside_r_max,:], 0, height - 1)
+
         # Interpolate the image values at the Cartesian coordinates
-        coordinates = np.array([y.flatten(), z.flatten()])
-        image_array_circular = map_coordinates(fluence_exp_images_cartesian[i_plane,:,:], coordinates, order=2, mode='nearest').reshape(r_meshgrid.shape)
-        
-        # The fluence is set to zero beyond r_max_effective and outside the input image
-        mask_radius = r_meshgrid > r_max_effective
-        image_array_circular[mask_radius | ~measured_region_circular[i_plane,:,:]] = 0.
-        fluence_exp_images_circular[i_plane,:,:] = image_array_circular
+        fluence_exp_images_circular[i_plane,0:nr_inside_r_max,:] = interpolate_image(spline_coefficients[i_plane],y,z)
+
+        # The fluence is set to zero outside the input image
+        fluence_exp_images_circular[i_plane,~measured_region_circular[i_plane,:,:]] = 0.
 
     ### The total energy of the cartesian images must be the same of the total energy of the circular images,
     ### for each plane
@@ -474,6 +504,7 @@ def transfer_fluence_images_to_cylindrical_grid(dict_image_preprocessing,dict_me
 def transfer_fluence_images_to_cartesian_grid(dict_image_preprocessing,dict_mesh,ny,nz):
     
     fluence_exp_images_cartesian       = dict_image_preprocessing["filtered_images_no_background_noise"]
+    spline_coefficients                = dict_image_preprocessing["spline_coefficients_of_images"      ]
     index_reference_plane              = dict_image_preprocessing["index_reference_plane"              ]
     length_per_pixel                   = dict_image_preprocessing["length_per_pixel"                   ]
     y0_at_planes                       = dict_image_preprocessing["y0_at_planes"                       ]
@@ -530,11 +561,9 @@ def transfer_fluence_images_to_cartesian_grid(dict_image_preprocessing,dict_mesh
         # Ensure coordinates are within image bounds
         y = np.clip(y, 0, width - 1)
         z = np.clip(z, 0, height - 1)
-        #plt.ion();plt.figure();plt.scatter(coordinates[0,:],coordinates[1,:]);
         
         # Interpolate the image values at the Cartesian coordinates
-        coordinates = np.array([y.flatten(), z.flatten()])
-        interpolated_image_array = map_coordinates(fluence_exp_images_cartesian[i_plane,:,:], coordinates, order=2, mode='nearest').reshape(this_image_y_meshgrid.shape)
+        interpolated_image_array = interpolate_image(spline_coefficients[i_plane],y,z)
         
         # The fluence is set to zero beyond r_max_effective and outside the input image.
         # The mask must use the distance from the center of the point on the new grid,
