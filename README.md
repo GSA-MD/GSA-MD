@@ -77,6 +77,11 @@ To run them, install the code in editable mode and Jupyter, then open the notebo
 
 `python3 -m jupyter notebook tutorials`
 
+### Documentation
+The directory `doc` contains:
+- [MOREINFO.md](./doc/MOREINFO.md): description of the method, of the inputs and of the outputs, for the users of the code;
+- [DEVELOPER_GUIDE.md](./doc/DEVELOPER_GUIDE.md): structure of the code and formulas implemented, for those who want to modify it.
+
 ### Tests
 The directory `tests` contains short tests of the mode operations, of the propagators and of a complete reconstruction,
 and checks that the tutorials run without errors.
@@ -99,7 +104,7 @@ Therefore, the reconstructions with this version of the code are faster than tho
 in [Massimo2026], where these operations were performed with loops over all the modes and grid points, parallelized with `numba`.
 The algorithm is the same. In this version the results do not depend on the size of the grid used for the reconstruction,
 therefore they can be slightly different from those obtained with the previous version if part of the energy of the modes is outside the grid.
-The implementation of these operations is explained in the [developer guide](./DEVELOPER_GUIDE.md).
+The implementation of these operations is explained in the [developer guide](./doc/DEVELOPER_GUIDE.md).
 
 Setting `dict_mode_basis["use_numba"] = True`, loops parallelized with `numba` are used instead of the matrix products.
 This can be slightly faster for Laguerre-Gauss modes and a small number of points along `theta`.

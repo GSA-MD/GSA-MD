@@ -1,7 +1,7 @@
 # Developer guide
 
 This guide explains how the image preprocessing and the formulas of the GSA-MD are implemented in the code.
-The inputs, the outputs and the use of the code are described in `README.md` and `MOREINFO.md`.
+The inputs, the outputs and the use of the code are described in the [README](../README.md) and in [MOREINFO.md](./MOREINFO.md).
 
 - [Structure of the code](#structure-of-the-code)
 - [Notation](#notation)
@@ -71,7 +71,7 @@ The data are stored in three dictionaries, given as inputs to the functions, whi
 - `dict_mesh`: coordinates of the planes and of the grid;
 - `dict_GSA`: parameters and results of the reconstruction. It contains `dict_mode_basis`, with the parameters of the modes, their fields and their coefficients.
 
-The next tables show which part of the code writes each quantity and which parts use it. The inputs are described in `MOREINFO.md`. In the tables:
+The next tables show which part of the code writes each quantity and which parts use it. The inputs are described in [MOREINFO.md](./MOREINFO.md). In the tables:
 - preprocessing: functions called by `process_input_fluence_images`;
 - modes: functions in the directory `mode_basis`;
 - loop: `GSA_MD` or `GSA`, and the functions that prepare them;
@@ -484,7 +484,7 @@ Along $`\theta`$, the fluence contains terms up to $`e^{\pm 2iL\theta}`$, with $
 
 ## Tests
 
-The tests are in the directory `tests`. The `README.md` explains how to run them.
+The tests are in the directory `tests`. The [README](../README.md) explains how to run them.
 
 | File                      | What is checked                                                                                   |
 |---------------------------|---------------------------------------------------------------------------------------------------|
